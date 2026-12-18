@@ -13,6 +13,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod chat;
 mod net;
 
 use audio::{apply_thread_priority, AudioThreadPriority};
@@ -23,6 +24,7 @@ use tokio::sync::Mutex;
 /// Stato condiviso dell'app: l'eventuale chiamata in corso.
 struct AppState {
     session: Mutex<Option<CallSession>>,
+    chat: Mutex<Option<chat::ChatConnection>>,
 }
 
 /// Comando `join_room`: entra nella `room` come `identity`/`name` e avvia l'audio.
@@ -69,6 +71,54 @@ async fn set_muted(state: State<'_, AppState>, muted: bool) -> Result<(), String
     }
 }
 
+/// Attiva o disattiva l’ascolto della chiamata.
+#[tauri::command]
+async fn set_deafened(state: State<'_, AppState>, deafened: bool) -> Result<(), String> {
+    let guard = state.session.lock().await;
+    match guard.as_ref() {
+        Some(session) => {
+            session.set_deafened(deafened);
+            Ok(())
+        }
+        None => Err("nessuna chiamata attiva".into()),
+    }
+}
+
+/// Returns participants in the active voice room.
+#[tauri::command]
+async fn voice_status(state: State<'_, AppState>) -> Result<Vec<net::VoicePeer>, String> {
+    let guard = state.session.lock().await;
+    Ok(guard.as_ref().map(CallSession::participants).unwrap_or_default())
+}
+
+
+/// Opens a text channel without starting the microphone.
+#[tauri::command]
+async fn chat_open(state: State<'_, AppState>, room: String, identity: String, name: String) -> Result<(), String> {
+    let mut guard = state.chat.lock().await;
+    if let Some(old) = guard.take() { old.close().await; }
+    *guard = Some(chat::ChatConnection::connect(room, identity, name).await?);
+    Ok(())
+}
+/// Sends a message to the currently open text channel.
+#[tauri::command]
+async fn chat_send(state: State<'_, AppState>, id: String, text: String, reply_to: Option<String>) -> Result<chat::Message, String> {
+    let guard = state.chat.lock().await;
+    match guard.as_ref() {
+        Some(chat) => chat.send(id, text, reply_to).await,
+        None => Err("Nessun canale testuale connesso".into()),
+    }
+}
+/// Reads incoming messages for the open text channel.
+#[tauri::command]
+async fn chat_poll(state: State<'_, AppState>) -> Result<(Vec<chat::Message>, bool), String> {
+    let guard = state.chat.lock().await;
+    match guard.as_ref() {
+        Some(chat) => chat.poll(),
+        None => Ok((Vec::new(), false)),
+    }
+}
+
 fn run() -> Result<(), String> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
 
@@ -94,8 +144,9 @@ fn run() -> Result<(), String> {
     tauri::Builder::default()
         .manage(AppState {
             session: Mutex::new(None),
+            chat: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![join_room, leave_room, set_muted])
+        .invoke_handler(tauri::generate_handler![join_room, leave_room, set_muted, set_deafened, voice_status, chat_open, chat_send, chat_poll])
         .run(tauri::generate_context!())
         .map_err(|e| format!("errore Tauri: {e}"))?;
 

@@ -1,0 +1,218 @@
+import { Bell, BellOff, CornerUpLeft, Hash, Search, Send, UserPlus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { searchMessages } from "../logic";
+import { useLightChat } from "../store";
+import { MessageItem } from "./MessageItem";
+import { IconButton, Tip, btnPrimary, inputClass } from "./ui";
+
+function Skeleton() {
+  return (
+    <div className="space-y-5 p-4" aria-busy="true">
+      <span className="sr-only">Caricamento dei messaggi…</span>
+      {[62, 40, 75, 48, 58].map((width, i) => (
+        <div key={i} className="flex gap-3" aria-hidden="true">
+          <div className="lc-skeleton h-9 w-9 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <div className="lc-skeleton h-3 w-24 rounded" />
+            <div className="lc-skeleton h-9 rounded-2xl" style={{ width: `${width}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Typing({ names }: { names: string[] }) {
+  return (
+    <div className="flex h-6 shrink-0 items-center gap-2 px-4 text-xs text-muted-foreground" aria-live="polite">
+      {names.length > 0 && (
+        <>
+          <span className="flex items-center gap-1" aria-hidden="true">
+            <span className="lc-typing-dot h-1.5 w-1.5 rounded-full bg-foreground" />
+            <span className="lc-typing-dot h-1.5 w-1.5 rounded-full bg-foreground" />
+            <span className="lc-typing-dot h-1.5 w-1.5 rounded-full bg-foreground" />
+          </span>
+          <span>
+            <span className="font-semibold text-foreground">{names.join(", ")}</span> sta scrivendo…
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Composer() {
+  const { channel, channelMessages, replyTo, setReplyTo, sendMessage, getUser } = useLightChat();
+  const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const target = replyTo ? channelMessages.find((m) => m.id === replyTo) : undefined;
+
+  useEffect(() => {
+    if (replyTo) inputRef.current?.focus();
+  }, [replyTo]);
+
+  if (!channel) return null;
+  return (
+    <form
+      className="shrink-0 px-4 pb-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        sendMessage(text);
+        setText("");
+      }}
+    >
+      {target && (
+        <div className="lc-glass flex items-center gap-2 rounded-t-lg border-b-0 px-3 py-1.5 text-xs">
+          <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p className="min-w-0 flex-1 truncate">
+            Rispondi a <span className="font-semibold">{getUser(target.authorId).name}</span>
+            <span className="text-muted-foreground"> — {target.text}</span>
+          </p>
+          <IconButton label="Annulla risposta" className="h-6 w-6" onClick={() => setReplyTo(null)}>
+            <X className="h-3.5 w-3.5" />
+          </IconButton>
+        </div>
+      )}
+      <div className={`lc-glass flex items-center gap-2 px-3 py-2 focus-within:ring-2 focus-within:ring-accent-text ${target ? "rounded-b-lg" : "rounded-lg"}`}>
+        <input
+          ref={inputRef}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && replyTo) setReplyTo(null);
+          }}
+          aria-label={`Messaggio per #${channel.name}`}
+          placeholder={`Scrivi in #${channel.name}`}
+          className="h-8 min-w-0 flex-1 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden"
+          maxLength={2000}
+        />
+        <Tip label="Invia (Invio)">
+          <IconButton label="Invia messaggio" type="submit" active={text.trim().length > 0} disabled={!text.trim()}>
+            <Send className="h-4 w-4" />
+          </IconButton>
+        </Tip>
+      </div>
+    </form>
+  );
+}
+
+export function ChatArea() {
+  const {
+    channel,
+    channelId,
+    channelMessages,
+    loading,
+    typing,
+    search,
+    getUser,
+    openSearch,
+    closeSearch,
+    setQuery,
+    setDialog,
+    toggleChannelMuted,
+  } = useLightChat();
+  const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const query = search.open ? search.query : "";
+  const visible = useMemo(() => searchMessages(channelMessages, query), [channelMessages, query]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [channelId, channelMessages.length, loading]);
+
+  useEffect(() => {
+    if (search.open) searchRef.current?.focus();
+  }, [search.open, search.tick]);
+
+  if (!channel) {
+    return (
+      <section className="relative z-10 flex min-w-0 flex-1 items-center justify-center p-8 text-center text-muted-foreground">
+        Questo server non ha ancora canali testuali.
+      </section>
+    );
+  }
+
+  return (
+    <section className="relative z-10 flex min-w-0 flex-1 flex-col" aria-label={`Canale ${channel.name}`}>
+      <header className="lc-glass flex h-12 shrink-0 items-center gap-2 border-x-0 border-t-0 px-4">
+        <Hash className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <h1 className="min-w-0 truncate text-base font-semibold">{channel.name}</h1>
+        <div className="flex-1" />
+        <Tip label="Cerca nel canale (Ctrl+F)">
+          <IconButton label="Cerca nel canale" active={search.open} onClick={() => (search.open ? closeSearch() : openSearch())}>
+            <Search className="h-4 w-4" />
+          </IconButton>
+        </Tip>
+        <Tip label={channel.muted ? "Riattiva notifiche del canale" : "Silenzia notifiche del canale"}>
+          <IconButton
+            label={channel.muted ? "Riattiva notifiche del canale" : "Silenzia notifiche del canale"}
+            aria-pressed={channel.muted}
+            onClick={() => toggleChannelMuted(channel.id)}
+          >
+            {channel.muted ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+          </IconButton>
+        </Tip>
+        <Tip label="Invita persone">
+          <IconButton label="Invita persone" onClick={() => setDialog("invite")}>
+            <UserPlus className="h-4 w-4" />
+          </IconButton>
+        </Tip>
+      </header>
+
+      {search.open && (
+        <div role="search" className="lc-glass flex shrink-0 items-center gap-3 border-x-0 border-t-0 px-4 py-2">
+          <input
+            ref={searchRef}
+            type="search"
+            value={search.query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") closeSearch();
+            }}
+            aria-label={`Cerca in #${channel.name}`}
+            placeholder={`Cerca in #${channel.name}`}
+            className={inputClass}
+          />
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-live="polite">
+            {query.trim() ? `${visible.length} ${visible.length === 1 ? "risultato" : "risultati"}` : "Esc per chiudere"}
+          </span>
+          <IconButton label="Chiudi ricerca" onClick={closeSearch}>
+            <X className="h-4 w-4" />
+          </IconButton>
+        </div>
+      )}
+
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-3" role="log" aria-label="Messaggi">
+        {loading ? (
+          <Skeleton />
+        ) : channelMessages.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface">
+              <Hash className="h-8 w-8" aria-hidden="true" />
+            </span>
+            <h2 className="text-xl font-semibold">Benvenuto in #{channel.name}</h2>
+            <p className="max-w-sm text-muted-foreground">
+              Qui non c'è ancora nessun messaggio. Scrivi il primo oppure invita qualcuno.
+            </p>
+            <button type="button" className={btnPrimary} onClick={() => setDialog("invite")}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" /> Invita persone
+            </button>
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+            <Search className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+            <h2 className="text-base font-semibold">Nessun risultato</h2>
+            <p className="text-muted-foreground">Nessun messaggio contiene “{query.trim()}”.</p>
+          </div>
+        ) : (
+          visible.map((m) => <MessageItem key={m.id} message={m} query={query} />)
+        )}
+      </div>
+
+      <Typing names={typing.map((id) => getUser(id).name)} />
+      <Composer />
+    </section>
+  );
+}

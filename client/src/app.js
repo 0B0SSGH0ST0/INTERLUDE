@@ -142,7 +142,7 @@ function selectServer(id) {
   const server = getServer();
   const firstText = server.channels.find((channel) => channel.type === 'text') || server.channels[0];
   state.activeChannel = firstText.id;
-  if (state.voiceChannel && !server.channels.some((channel) => channel.id === state.voiceChannel)) leaveVoice(true);
+  if (state.voiceChannel && state.voiceServer !== id) leaveVoice(true);
   renderAll();
 }
 
@@ -346,35 +346,81 @@ function voiceAction(label, svg) {
   return button;
 }
 
-function joinVoice(id) {
-  const server = getServer();
-  const channel = server.channels.find((c) => c.id === id);
-  if (!channel || channel.type !== 'voice') return;
-  if (state.voiceChannel && state.voiceChannel !== id) leaveVoice(true);
-  state.voiceChannel = id;
-  state.activeChannel = id;
-  $('#voiceMini').classList.add('active');
-  $('#voiceMiniName').textContent = channel.name;
-  $('#channelName').textContent = channel.name;
-  $('#channelTopic').textContent = channel.topic;
-  $('#channelGlyph').innerHTML = iconVoice;
-  renderChannels();
-  renderContext();
-  updateCrumb();
-  toast('Connesso', `Sei entrato in ${channel.name}`);
+const voiceIdentity = 'user-' + (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2));
+let voiceQueue = Promise.resolve();
+function queueVoice(action) {
+  voiceQueue = voiceQueue.then(action).catch((error) => {
+    console.error('Voce:', error);
+    toast('Errore voce', String(error));
+  });
+  return voiceQueue;
 }
 
-function leaveVoice(silent = false) {
+function invokeVoice(command, args = {}) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) return Promise.reject(new Error('Apri LightChat come applicazione desktop'));
+  return invoke(command, args);
+}
+
+function joinVoice(id) {
+  const server = getServer();
+  const channel = server.channels.find((c) => c.id === id && c.type === 'voice');
+  if (!channel) return;
+  return queueVoice(async () => {
+    if (state.activeServer !== server.id) return;
+    if (state.voiceChannel === id && state.voiceServer === server.id) return;
+    await disconnectVoice();
+    await invokeVoice('join_room', { room: `${server.id}:${id}`, identity: voiceIdentity, name: 'Colom' });
+    if (state.activeServer !== server.id) {
+      await invokeVoice('leave_room');
+      return;
+    }
+    state.voiceChannel = id;
+    state.voiceServer = server.id;
+    state.activeChannel = id;
+    state.muted = false;
+    state.deafened = false;
+    updateVoiceButtons();
+    $('#voiceMini').classList.add('active');
+    $('#voiceMiniName').textContent = channel.name;
+    $('#channelName').textContent = channel.name;
+    $('#channelTopic').textContent = channel.topic;
+    $('#channelGlyph').innerHTML = iconVoice;
+    renderChannels();
+    renderContext();
+    updateCrumb();
+    toast('Connesso', `Sei entrato in ${channel.name}`);
+  });
+}
+
+async function disconnectVoice() {
   if (!state.voiceChannel) return;
+  await invokeVoice('leave_room');
   if (state.streaming) stopStream(true);
-  const old = getServer().channels.find((c) => c.id === state.voiceChannel);
   state.voiceChannel = null;
+  state.voiceServer = null;
+  state.muted = false;
+  state.deafened = false;
+  updateVoiceButtons();
   $('#voiceMini').classList.remove('active');
   const firstText = getServer().channels.find((c) => c.type === 'text');
   if (firstText) openTextChannel(firstText.id);
   renderChannels();
   renderContext();
-  if (!silent && old) toast('Disconnesso', `Hai lasciato ${old.name}`);
+}
+
+function leaveVoice(silent = false) {
+  return queueVoice(async () => {
+    if (!state.voiceChannel) return;
+    await disconnectVoice();
+    if (!silent) toast('Disconnesso', 'Hai lasciato il canale vocale');
+  });
+}
+
+function updateVoiceButtons() {
+  $('#miniMic').classList.toggle('muted', state.muted);
+  $('#muteBtn').classList.toggle('muted', state.muted);
+  $('#miniDeafen').classList.toggle('deafened', state.deafened);
 }
 
 function updateCrumb() {
@@ -513,11 +559,7 @@ function bindEvents() {
 
   $('#miniMic').addEventListener('click', toggleMute);
   $('#muteBtn').addEventListener('click', toggleMute);
-  $('#miniDeafen').addEventListener('click', () => {
-    state.deafened = !state.deafened;
-    $('#miniDeafen').classList.toggle('deafened', state.deafened);
-    toast(state.deafened ? 'Audio disattivato' : 'Audio attivo', state.deafened ? 'Non senti il canale' : 'Senti il canale');
-  });
+  $('#miniDeafen').addEventListener('click', toggleDeafen);
 
   $('#settingsBtn').addEventListener('click', (event) => {
     event.stopPropagation();
@@ -557,10 +599,25 @@ function bindEvents() {
 }
 
 function toggleMute() {
-  state.muted = !state.muted;
-  $('#miniMic').classList.toggle('muted', state.muted);
-  $('#muteBtn').classList.toggle('muted', state.muted);
-  toast(state.muted ? 'Microfono mutato' : 'Microfono attivo', state.muted ? 'Nessuno ti sente' : 'Puoi parlare');
+  return queueVoice(async () => {
+    if (!state.voiceChannel) return;
+    const muted = !state.muted;
+    await invokeVoice('set_muted', { muted });
+    state.muted = muted;
+    updateVoiceButtons();
+    toast(muted ? 'Microfono mutato' : 'Microfono attivo', muted ? 'Nessuno ti sente' : 'Puoi parlare');
+  });
+}
+
+function toggleDeafen() {
+  return queueVoice(async () => {
+    if (!state.voiceChannel) return;
+    const deafened = !state.deafened;
+    await invokeVoice('set_deafened', { deafened });
+    state.deafened = deafened;
+    updateVoiceButtons();
+    toast(deafened ? 'Audio disattivato' : 'Audio attivo', deafened ? 'Non senti il canale' : 'Senti il canale');
+  });
 }
 
 window.addEventListener('load', () => {

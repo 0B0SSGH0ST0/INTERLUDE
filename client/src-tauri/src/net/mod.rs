@@ -14,7 +14,7 @@
 //! - Banda: ~30 kbps per direzione in parlato (24 kbps + overhead RTP), ~0 in silenzio con DTX.
 
 use std::borrow::Cow;
-use std::sync::Arc;
+use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use futures_util::StreamExt;
@@ -145,9 +145,40 @@ pub struct CallSession {
     // Tenuto in vita per la durata della chiamata (il Drop ferma lo stream).
     _playback: AudioPlayback,
     tasks: Vec<JoinHandle<()>>,
+    deafened: Arc<AtomicBool>,
+}
+
+/// A participant currently visible in the voice room.
+#[derive(Serialize)]
+pub struct VoicePeer {
+    /// LiveKit participant identity.
+    pub identity: String,
+    /// Display name supplied by the participant.
+    pub name: String,
+    /// Whether LiveKit reports this participant as speaking.
+    pub speaking: bool,
+    /// Whether this is the local participant.
+    pub local: bool,
 }
 
 impl CallSession {
+    /// Returns the current room participants and their speaking state.
+    pub fn participants(&self) -> Vec<VoicePeer> {
+        let local = self.room.local_participant();
+        let mut peers = vec![VoicePeer {
+            identity: local.identity().to_string(),
+            name: local.name(),
+            speaking: local.is_speaking(),
+            local: true,
+        }];
+        peers.extend(self.room.remote_participants().into_values().map(|peer| VoicePeer {
+            identity: peer.identity().to_string(),
+            name: peer.name(),
+            speaking: peer.is_speaking(),
+            local: false,
+        }));
+        peers
+    }
     /// Si connette alla room, pubblica il microfono e sottoscrive l'audio remoto.
     ///
     /// La traccia viene pubblicata con Opus a 24 kbps e DTX attivo.
@@ -163,12 +194,14 @@ impl CallSession {
             .map_err(NetError::Connect)?;
         let room = Arc::new(room);
 
-        match Self::setup_media(&room, events).await {
+        let deafened = Arc::new(AtomicBool::new(false));
+        match Self::setup_media(&room, events, Arc::clone(&deafened)).await {
             Ok((capture, playback, tasks)) => Ok(Self {
                 room,
                 capture,
                 _playback: playback,
                 tasks,
+                deafened,
             }),
             Err(e) => {
                 let _ = room.close().await;
@@ -180,6 +213,7 @@ impl CallSession {
     async fn setup_media(
         room: &Arc<Room>,
         mut events: mpsc::UnboundedReceiver<RoomEvent>,
+        deafened: Arc<AtomicBool>,
     ) -> Result<(AudioCapture, AudioPlayback, Vec<JoinHandle<()>>), NetError> {
         let playback = AudioPlayback::start()?;
         let sink = playback.sink();
@@ -242,6 +276,7 @@ impl CallSession {
                     RoomEvent::TrackSubscribed { track, .. } => {
                         if let RemoteTrack::Audio(audio) = track {
                             let sink = sink.clone();
+                            let deafened = Arc::clone(&deafened);
                             tokio::spawn(async move {
                                 let mut stream = NativeAudioStream::new(
                                     audio.rtc_track(),
@@ -249,7 +284,9 @@ impl CallSession {
                                     CHANNELS as i32,
                                 );
                                 while let Some(frame) = stream.next().await {
-                                    sink.push(&frame.data);
+                                    if !deafened.load(Ordering::Relaxed) {
+                                        sink.push(&frame.data);
+                                    }
                                 }
                             });
                         }
@@ -269,6 +306,14 @@ impl CallSession {
     /// Attiva/disattiva il muto del microfono (con DTX nessun dato audio in silenzio).
     pub fn set_muted(&self, muted: bool) {
         self.capture.set_muted(muted);
+    }
+
+    /// Attiva o disattiva la riproduzione delle tracce remote.
+    pub fn set_deafened(&self, deafened: bool) {
+        self.deafened.store(deafened, Ordering::Relaxed);
+        if deafened {
+            self._playback.sink().clear();
+        }
     }
 
     /// Chiude la chiamata: ferma la cattura, termina i task e lascia la room.

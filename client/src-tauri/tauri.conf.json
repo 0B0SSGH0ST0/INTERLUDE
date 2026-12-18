@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "identifier": "local.lightchat.client",
   "build": {
-    "frontendDist": "../src"
+    "frontendDist": "../frontend/dist",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeDevCommand": "npm --prefix frontend run dev",
+    "beforeBuildCommand": "npm --prefix frontend run build"
   },
   "app": {
     "withGlobalTauri": true,

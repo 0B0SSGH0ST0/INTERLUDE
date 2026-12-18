@@ -352,6 +352,11 @@ pub struct PlaybackSink {
 }
 
 impl PlaybackSink {
+    /// Svuota i campioni in attesa di riproduzione.
+    pub fn clear(&self) {
+        self.buffer.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+
     /// Accoda campioni da riprodurre; se la coda supera 200 ms scarta i piu' vecchi.
     pub fn push(&self, samples: &[i16]) {
         let mut b = self.buffer.lock().unwrap_or_else(|p| p.into_inner());

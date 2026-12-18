@@ -1,4 +1,4 @@
-﻿port: 7880
+port: 7880
 bind_addresses:
   - "0.0.0.0"
 rtc:
@@ -8,4 +8,4 @@ rtc:
 redis:
   address: redis:6379
 keys:
-  default: "SOSTITUISCI_API_KEY:SOSTITUISCI_API_SECRET"   
+  default: "lightchat_dev_key:lightchat_dev_secret"

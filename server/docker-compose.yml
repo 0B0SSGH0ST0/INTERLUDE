@@ -1,16 +1,14 @@
-﻿services:
+services:
   livekit:
-    image: livekit/livekit:latest
+    image: livekit/livekit-server:latest
     restart: unless-stopped
+    command: --config /etc/livekit.yaml
     ports:
       - "7880:7880"
       - "7881:7881"
       - "50000-50100:50000-50100/udp"
-    environment:
-      - LIVEKIT_API_KEY=${LIVEKIT_API_KEY}
-      - LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET}
     volumes:
-      - ./livekit.yaml:/livekit.yaml
+      - ./livekit.yaml:/etc/livekit.yaml:ro
     depends_on:
       - redis
 
@@ -30,10 +28,10 @@
     environment:
       - POSTGRES_DB=lightchat
       - POSTGRES_USER=lightchat
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_PASSWORD=lightchat
     volumes:
       - pg-data:/var/lib/postgresql/data
 
 volumes:
   redis-data:
-  pg-data:   
+  pg-data:

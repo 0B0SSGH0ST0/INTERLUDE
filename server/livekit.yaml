@@ -1,0 +1,11 @@
+﻿port: 7880
+bind_addresses:
+  - "0.0.0.0"
+rtc:
+  udp_port: 50000
+  tcp_port: 7881
+  use_external_ip: false
+redis:
+  address: redis:6379
+keys:
+  default: "SOSTITUISCI_API_KEY:SOSTITUISCI_API_SECRET"   

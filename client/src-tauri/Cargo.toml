@@ -1,0 +1,31 @@
+[package]
+name = "lightchat"
+version = "0.1.0"
+edition = "2021"
+description = "LightChat - client desktop leggero per voice/video chat (M1: voice 1:1)"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+livekit = { version = "=0.9.7", default-features = false, features = ["native", "rustls-tls-native-roots"] }
+
+jsonwebtoken = "9"
+cpal = "0.15"
+thread-priority = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "time"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+log = "0.4"
+env_logger = "0.11"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true   

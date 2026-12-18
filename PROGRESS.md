@@ -1,28 +1,24 @@
-﻿# LightChat — Progress Log
+# Stato di LightChat
 
-## Stato attuale
-- Milestone: M1 (in corso)
-- Ultimo commit: initial structure + skills + M1 scaffold
+## Presente nel repository
 
-## Fatto (NON rifare)
-- [x] Struttura repo creata
-- [x] AGENTS.md + .gitignore
-- [x] 4 skill custom (livekit, audio, docker, performance)
-- [x] docker-compose.yml + livekit.yaml
-- [x] Cargo.toml + scaffold client
+- Client desktop Tauri 2 con backend Rust e interfaccia React.
+- Collegamenti per chat, voce, mute e deafen tramite LiveKit.
+- Configurazione Docker Compose per LiveKit, Redis e PostgreSQL.
+- Salvataggio locale di impostazioni, server, canali e cronologia del client.
+- Istruzioni di avvio in [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md).
 
-## Da fare (prossimo)
-- [ ] LiveKit server avviato e testato
-- [ ] Auth con JWT (token 24h)
-- [ ] Voice call 1:1 (Opus, VAD, DTX)
-- [ ] Messaggistica testuale (canali, server)
-- [ ] UI base: sidebar server + canali testuali
+## Verifiche
 
-## Decisioni prese (con motivazione)
-- Tauri 2 invece di Slint → webview già disponibile, meno code da scrivere
-- DeepFilterNet 3 invece di Krisp → open source, 48kHz, 45dB
-- H.264 HW invece di AV1 → CPU 10x meno, sufficiente per 4K
-- Oracle Free Tier → €0, 24GB RAM, basta per 100 utenti
+- Controllo TypeScript, build frontend, `cargo check --locked` e `cargo test --locked` riusciti nella sessione di preparazione.
+- Build debug con frontend incorporato riuscita.
+- Build release e prova audio reale con due client ancora da confermare.
 
-## Errori già fatti (NON ripetere)
-- (aggiungere man mano)   
+## Prossimi passi
+
+1. Verificare Docker Desktop e provare due client sullo stesso PC.
+2. Completare sincronizzazione e persistenza condivisa di chat e canali.
+3. Collegare dispositivi audio e volume individuale, verificare riconnessione e misurare le prestazioni.
+4. Valutare inviti, uso su più PC e condivisione schermo.
+
+La [consegna per l’AI](docs/AI_HANDOFF.md) contiene il piano e i criteri di verifica.

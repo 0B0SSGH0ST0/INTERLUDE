@@ -1,6 +1,7 @@
 # LightChat — Report backend Rust/Tauri
 
-Data: 2026-12-19. Branch attuale: `main`, allineato a `origin/main` (`e8fabf1`).
+Data: 2026-12-19. Branch attuale: `main`, ultimo push d'integrazione
+`f7c38dd` su `origin/main`.
 
 ## Sintesi
 
@@ -613,3 +614,5 @@ persistente, poi rimosso; non ha toccato il database locale esistente.
   risulta pronta. Non è una prova con due client reali. Voce, screen share e
   recupero online fra due PC restano da verificare con credenziali/host e due
   dispositivi reali, come precisato nella sezione precedente.
+- L'integrazione e l'installer sono stati pubblicati su GitHub con il commit
+  `f7c38dd` (`main`), senza force push.

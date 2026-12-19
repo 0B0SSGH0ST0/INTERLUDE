@@ -2,7 +2,6 @@ import { Gamepad2, Mic, MicOff, MonitorUp, Settings, Sparkles, Volume2, VolumeX,
 
 import { cn } from "@/lib/utils";
 
-import { gamingReductions } from "../logic";
 import { useLightChat } from "../store";
 import { Avatar, IconButton, Tip, statusLabel } from "./ui";
 
@@ -14,8 +13,6 @@ export function BottomBar() {
     ticks,
     share,
     game,
-    modeBeforeGame,
-    settings,
     toggleMode,
     toggleMute,
     toggleDeafen,
@@ -24,12 +21,6 @@ export function BottomBar() {
     openSettings,
   } = useLightChat();
   const ultra = mode === "ultra";
-  const reductions = gamingReductions({
-    modeBeforeGame,
-    autoUltra: settings.autoUltra,
-    noise: settings.noise,
-    sharing: share !== null,
-  });
   const micLabel = audio.muted ? "Riattiva microfono" : "Disattiva microfono";
   const deafenLabel = audio.deafened ? "Riattiva audio" : "Disattiva audio (casse)";
   const shareLabel = share ? "Condivisione attiva: gestisci" : "Condividi schermo";
@@ -126,31 +117,17 @@ export function BottomBar() {
         </IconButton>
       </Tip>
 
-      <Tip
-        label={
-          game ? (
-            <div>
-              <p className="font-semibold">Gioco in primo piano: carico ridotto</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                {reductions.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-              <p className="mt-1">Clicca per simulare la chiusura del gioco.</p>
-            </div>
-          ) : (
-            "Nessun gioco rilevato, nulla è stato ridotto. Clicca per simulare un gioco."
-          )
-        }
-      >
+      <Tip label={game
+        ? "Modalità gioco attiva. La condivisione è limitata a 720p."
+        : "Attiva la modalità gioco per limitare la condivisione a 720p."}>
         <button
           type="button"
           onClick={toggleGame}
           aria-pressed={game}
           aria-label={
             game
-              ? `Gaming mode attivo. Ridotto: ${reductions.join("; ")}. Simula chiusura del gioco`
-              : "Gaming mode non attivo. Simula un gioco in primo piano"
+              ? "Modalità gioco attiva. Disattiva il limite di 720p"
+              : "Attiva modalità gioco con limite di 720p"
           }
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-md px-2",

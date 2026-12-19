@@ -1,0 +1,403 @@
+mod protocol;
+mod state;
+
+use std::env;
+use std::net::SocketAddr;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
+use protocol::{ChatEvent, DirectoryEvent};
+use serde::{Deserialize, Serialize};
+use sqlx::postgres::{PgPool, PgPoolOptions};
+use sqlx::types::Json as SqlJson;
+use sqlx::Row;
+use state::{apply_mutation, visible_messages, PersistMutation, WorkspaceState};
+use tokio::net::TcpListener;
+
+const MAX_EVENT_ID: usize = 200;
+const TOKEN_TTL_SECS: u64 = 3600;
+
+#[derive(Clone)]
+struct AppState {
+    pool: PgPool,
+    access_code: String,
+    livekit_url: String,
+    livekit_key: String,
+    livekit_secret: String,
+}
+
+#[derive(Debug)]
+struct ApiError {
+    status: StatusCode,
+    message: String,
+}
+
+impl ApiError {
+    fn bad_request(message: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            message: message.into(),
+        }
+    }
+
+    fn internal(error: impl std::fmt::Display) -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("errore interno: {error}"),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (
+            self.status,
+            Json(ErrorBody {
+                error: self.message,
+            }),
+        )
+            .into_response()
+    }
+}
+
+#[derive(Serialize)]
+struct ErrorBody {
+    error: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenRequest {
+    identity: String,
+    name: String,
+    room: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TokenResponse {
+    livekit_url: String,
+    token: String,
+    expires_at: u64,
+}
+
+#[derive(Serialize)]
+struct Claims {
+    iss: String,
+    sub: String,
+    name: String,
+    iat: u64,
+    nbf: u64,
+    exp: u64,
+    video: VideoGrant,
+}
+
+#[derive(Serialize)]
+struct VideoGrant {
+    room: String,
+    #[serde(rename = "roomJoin")]
+    room_join: bool,
+    #[serde(rename = "canPublish")]
+    can_publish: bool,
+    #[serde(rename = "canPublishData")]
+    can_publish_data: bool,
+    #[serde(rename = "canSubscribe")]
+    can_subscribe: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotQuery {
+    room: String,
+    since: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotResponse {
+    revision: u64,
+    servers: Vec<protocol::ServerInfo>,
+    messages: Vec<protocol::Message>,
+    invites: Vec<protocol::InviteCode>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MutationRequest {
+    event_id: String,
+    room: String,
+    chat: Option<ChatEvent>,
+    directory: Option<DirectoryEvent>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MutationResponse {
+    revision: u64,
+    duplicate: bool,
+    changed: bool,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let database_url = required_env("DATABASE_URL")?;
+    let access_code = required_env("LIGHTCHAT_ACCESS_CODE")?;
+    if access_code.as_bytes().len() < 32 {
+        return Err("LIGHTCHAT_ACCESS_CODE deve contenere almeno 32 byte".into());
+    }
+    let livekit_url = required_env("LIVEKIT_URL")?;
+    validate_livekit_url(&livekit_url)?;
+    let livekit_key = required_env("LIVEKIT_API_KEY")?;
+    let livekit_secret = required_env("LIVEKIT_API_SECRET")?;
+    let bind: SocketAddr = env::var("BIND")
+        .unwrap_or_else(|_| "127.0.0.1:8080".into())
+        .parse()?;
+
+    let pool = PgPoolOptions::new()
+        .max_connections(8)
+        .connect(&database_url)
+        .await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
+
+    let state = AppState {
+        pool,
+        access_code,
+        livekit_url,
+        livekit_key,
+        livekit_secret,
+    };
+    let app = Router::new()
+        .route("/healthz", get(health))
+        .route("/v1/livekit/token", post(issue_token))
+        .route("/v1/snapshot", get(snapshot))
+        .route("/v1/mutation", post(mutate))
+        .with_state(state);
+    let listener = TcpListener::bind(bind).await?;
+    eprintln!("lightchat-api in ascolto su {bind}");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let _ = tokio::signal::ctrl_c().await;
+}
+
+fn required_env(key: &str) -> Result<String, std::io::Error> {
+    let value = env::var(key).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("variabile {key} non configurata"),
+        )
+    })?;
+    if value.trim().is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("variabile {key} vuota"),
+        ));
+    }
+    Ok(value)
+}
+
+fn validate_livekit_url(value: &str) -> Result<(), std::io::Error> {
+    let trimmed = value.trim();
+    let is_secure = trimmed.starts_with("wss://");
+    let is_local = trimmed
+        .strip_prefix("ws://")
+        .and_then(|host| host.split('/').next())
+        .map(|host_port| {
+            let host = host_port.split(':').next().unwrap_or("");
+            host == "localhost" || host == "127.0.0.1"
+        })
+        .unwrap_or(false);
+    let allowed = is_secure || is_local;
+    if !allowed || trimmed.chars().any(char::is_whitespace) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "LIVEKIT_URL deve essere wss:// (ws:// consentito solo per localhost)",
+        ));
+    }
+    Ok(())
+}
+
+fn authorized(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
+    let Some(value) = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    else {
+        return Err(ApiError {
+            status: StatusCode::UNAUTHORIZED,
+            message: "codice di accesso mancante".into(),
+        });
+    };
+    if !constant_time_eq(value.as_bytes(), state.access_code.as_bytes()) {
+        return Err(ApiError {
+            status: StatusCode::UNAUTHORIZED,
+            message: "codice di accesso non valido".into(),
+        });
+    }
+    Ok(())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    left.iter()
+        .zip(right)
+        .fold(0_u8, |diff, (a, b)| diff | (a ^ b))
+        == 0
+}
+
+async fn health(State(state): State<AppState>) -> Result<Json<serde_json::Value>, ApiError> {
+    sqlx::query("SELECT 1")
+        .execute(&state.pool)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(serde_json::json!({ "status": "ok" })))
+}
+
+async fn issue_token(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<TokenRequest>,
+) -> Result<Json<TokenResponse>, ApiError> {
+    authorized(&state, &headers)?;
+    if request.identity.trim().is_empty()
+        || request.identity.len() > 128
+        || request.name.trim().is_empty()
+        || request.name.chars().count() > 128
+        || request.room.trim().is_empty()
+        || request.room.len() > 128
+    {
+        return Err(ApiError::bad_request("identity, nome o stanza non validi"));
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(ApiError::internal)?
+        .as_secs();
+    let expires_at = now.saturating_add(TOKEN_TTL_SECS);
+    let claims = Claims {
+        iss: state.livekit_key.clone(),
+        sub: request.identity,
+        name: request.name,
+        iat: now,
+        nbf: now,
+        exp: expires_at,
+        video: VideoGrant {
+            room: request.room,
+            room_join: true,
+            can_publish: true,
+            can_publish_data: true,
+            can_subscribe: true,
+        },
+    };
+    let token = encode(
+        &Header::new(Algorithm::HS256),
+        &claims,
+        &EncodingKey::from_secret(state.livekit_secret.as_bytes()),
+    )
+    .map_err(ApiError::internal)?;
+    Ok(Json(TokenResponse {
+        livekit_url: state.livekit_url,
+        token,
+        expires_at,
+    }))
+}
+
+async fn snapshot(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<SnapshotQuery>,
+) -> Result<Response, ApiError> {
+    authorized(&state, &headers)?;
+    if query.room.trim().is_empty() || query.room.len() > 128 {
+        return Err(ApiError::bad_request("room non valida"));
+    }
+    let row = sqlx::query("SELECT state FROM lightchat_state WHERE singleton = TRUE")
+        .fetch_one(&state.pool)
+        .await
+        .map_err(ApiError::internal)?;
+    let stored: SqlJson<WorkspaceState> = row.try_get("state").map_err(ApiError::internal)?;
+    let workspace = stored.0;
+    if query
+        .since
+        .is_some_and(|revision| revision >= 0 && revision as u64 >= workspace.revision)
+    {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    let messages = visible_messages(&workspace, &query.room);
+    let response = SnapshotResponse {
+        revision: workspace.revision,
+        servers: workspace.servers,
+        messages,
+        invites: workspace.invites,
+    };
+    Ok(Json(response).into_response())
+}
+
+async fn mutate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<MutationRequest>,
+) -> Result<Json<MutationResponse>, ApiError> {
+    authorized(&state, &headers)?;
+    if request.event_id.trim().is_empty() || request.event_id.len() > MAX_EVENT_ID {
+        return Err(ApiError::bad_request("eventId non valido"));
+    }
+    if request.room.len() > 128 {
+        return Err(ApiError::bad_request("room non valida"));
+    }
+    let mutation = match (request.chat, request.directory) {
+        (Some(chat), None) => PersistMutation::Chat(chat),
+        (None, Some(directory)) => PersistMutation::Directory(directory),
+        _ => return Err(ApiError::bad_request("inviare un solo evento")),
+    };
+
+    let mut transaction = state.pool.begin().await.map_err(ApiError::internal)?;
+    let row = sqlx::query("SELECT state FROM lightchat_state WHERE singleton = TRUE FOR UPDATE")
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(ApiError::internal)?;
+    let stored: SqlJson<WorkspaceState> = row.try_get("state").map_err(ApiError::internal)?;
+    let mut workspace = stored.0;
+    let duplicate = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM lightchat_mutations WHERE event_id = $1)",
+    )
+    .bind(&request.event_id)
+    .fetch_one(&mut *transaction)
+    .await
+    .map_err(ApiError::internal)?;
+    let changed = apply_mutation(&mut workspace, duplicate, &request.room, &mutation)
+        .map_err(ApiError::bad_request)?;
+    if !duplicate {
+        sqlx::query(
+            "INSERT INTO lightchat_mutations(event_id, applied_revision) VALUES ($1, $2)",
+        )
+        .bind(&request.event_id)
+        .bind(workspace.revision as i64)
+        .execute(&mut *transaction)
+        .await
+        .map_err(ApiError::internal)?;
+        if changed {
+            sqlx::query("UPDATE lightchat_state SET state = $1 WHERE singleton = TRUE")
+                .bind(SqlJson(&workspace))
+                .execute(&mut *transaction)
+                .await
+                .map_err(ApiError::internal)?;
+        }
+    }
+    transaction.commit().await.map_err(ApiError::internal)?;
+    Ok(Json(MutationResponse {
+        revision: workspace.revision,
+        duplicate,
+        changed,
+    }))
+}

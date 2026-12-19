@@ -71,9 +71,12 @@ const msg = (
 ): Message => ({
   id,
   authorId,
+  authorName: "",
   time,
+  timestampMs: 0,
   text,
   replyTo: null,
+  replyPreview: null,
   reactions: [],
   thread: [],
   fresh: false,
@@ -93,14 +96,18 @@ export const INITIAL_MESSAGES: Record<string, Message[]> = {
         {
           id: "m4-t1",
           authorId: ME,
+          authorName: "Tu",
           time: "20:46",
+          timestampMs: 0,
           text: "Con la riduzione del rumore attiva la tastiera sparisce quasi del tutto.",
           fresh: false,
         },
         {
           id: "m4-t2",
           authorId: "sara",
+          authorName: "Sara",
           time: "20:47",
+          timestampMs: 0,
           text: "Ottimo, allora stasera faccio da cavia per l'eco.",
           fresh: false,
         },
@@ -141,6 +148,9 @@ export const SHARE_SOURCES = {
 };
 
 export const INITIAL_SETTINGS: Settings = {
+  serverUrl: "",
+  apiUrl: "",
+  accessCode: "",
   inputDevice: "Microfono predefinito",
   outputDevice: "Altoparlanti predefiniti",
   inputVolume: 80,

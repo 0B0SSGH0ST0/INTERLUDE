@@ -11,7 +11,7 @@ pub async fn get_servers() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub async fn get_channels(server: String) -> Result<Vec<String>, String> {
+pub async fn get_channels(_server: String) -> Result<Vec<String>, String> {
     // TODO: M1 — return channels for a server
     Ok(vec!["general".to_string(), "voice".to_string()])
 }   

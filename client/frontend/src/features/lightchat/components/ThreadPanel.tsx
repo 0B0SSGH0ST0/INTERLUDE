@@ -28,8 +28,10 @@ function ThreadMessage({ item }: { item: ThreadReply }) {
 }
 
 export function ThreadPanel() {
-  const { threadId, channelMessages, setThreadId, sendThreadReply } = useLightChat();
-  const [text, setText] = useState("");
+  const { threadId, channelMessages, setThreadId, sendThreadReply, ready } = useLightChat();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const text = threadId ? drafts[threadId] ?? "" : "";
   const root = channelMessages.find((m) => m.id === threadId);
   if (!root) return null;
   return (
@@ -63,18 +65,25 @@ export function ThreadPanel() {
         className="flex shrink-0 items-center gap-2 border-t border-glass p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          sendThreadReply(root.id, text);
-          setText("");
+          if (!ready || sending || !text.trim()) return;
+          setSending(true);
+          void sendThreadReply(root.id, text).then((sent) => {
+            if (sent) setDrafts((current) => current[root.id] === text ? { ...current, [root.id]: "" } : current);
+          }).finally(() => setSending(false));
         }}
       >
         <input
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            setDrafts((current) => ({ ...current, [root.id]: value }));
+          }}
           aria-label="Rispondi nel thread"
           placeholder="Rispondi nel thread"
+          maxLength={2000}
           className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 placeholder:text-muted-foreground"
         />
-        <IconButton label="Invia risposta nel thread" type="submit" active={text.trim().length > 0} disabled={!text.trim()}>
+        <IconButton label="Invia risposta nel thread" type="submit" active={text.trim().length > 0} disabled={!text.trim() || !ready || sending}>
           <Send className="h-4 w-4" />
         </IconButton>
       </form>

@@ -21,24 +21,91 @@ export interface Reaction {
   userIds: string[];
 }
 
+export interface ReplyPreview {
+  authorName: string;
+  text: string;
+}
+
 export interface ThreadReply {
   id: string;
   authorId: string;
+  authorName: string;
   text: string;
   time: string;
-  fresh: boolean;
+  timestampMs: number;
+  fresh?: boolean;
 }
 
 export interface Message extends ThreadReply {
   replyTo: string | null;
+  replyPreview: ReplyPreview | null;
   reactions: Reaction[];
   thread: ThreadReply[];
+}
+
+/** Wire format produced by the Rust `protocol::Message`. */
+export interface WireMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  timestampMs: number;
+  replyTo?: string | null;
+  replyPreview?: ReplyPreview | null;
+  reactions?: Reaction[];
+  thread?: WireThreadReply[];
+}
+
+export interface WireThreadReply {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  timestampMs: number;
+}
+
+/** Wire format produced by the Rust `protocol::ChatUpdate`. */
+export interface WireUpdate {
+  messages: WireMessage[];
+  typing: string[];
+  servers: WireServer[];
+  invites: WireInvite[];
+  connected: boolean;
+  revision: number;
+  cloudEnabled: boolean;
+  cloudConnected: boolean;
+}
+
+export interface WireChannel {
+  id: string;
+  serverId: string;
+  name: string;
+  kind: ChannelKind;
+  room: string;
+  description: string;
+}
+
+export interface WireServer {
+  id: string;
+  name: string;
+  color: string;
+  channels: WireChannel[];
+}
+
+export interface WireInvite {
+  serverId: string;
+  channelId: string;
+  room: string;
+  serverName: string;
+  channelName: string;
 }
 
 export interface Channel {
   id: string;
   name: string;
   kind: ChannelKind;
+  room?: string;
+  description?: string;
   muted: boolean;
   unread: number;
 }
@@ -60,9 +127,25 @@ export interface Toast {
   tone: ToastTone;
 }
 
+export interface AudioDeviceInfo {
+  name: string;
+  kind: "input" | "output";
+}
+
+export interface WireVoicePeer {
+  identity: string;
+  name: string;
+  speaking: boolean;
+  local: boolean;
+  volume: number;
+}
+
 export type NoiseLevel = "auto" | "off" | "rnnoise" | "dfn3";
 
 export interface Settings {
+  serverUrl: string;
+  apiUrl: string;
+  accessCode: string;
   inputDevice: string;
   outputDevice: string;
   inputVolume: number;
@@ -72,7 +155,7 @@ export interface Settings {
   pttKey: string;
   camera: string;
   cameraPreview: boolean;
-  shareFps: "30" | "60";
+  shareFps: "15" | "30";
   systemAudio: boolean;
   autoUltra: boolean;
   toasts: boolean;
@@ -84,6 +167,15 @@ export interface ShareState {
   kind: "screen" | "window";
   label: string;
   audio: boolean;
+  fps: number;
+  maxHeight: number;
+}
+
+/** Sorgente di condivisione schermo/finestra esposta dal backend. */
+export interface ShareSourceInfo {
+  id: string;
+  title: string;
+  kind: "screen" | "window";
 }
 
 export type DialogName =
@@ -94,4 +186,4 @@ export type DialogName =
   | "settings"
   | "share";
 
-export type SettingsTab = "audio" | "video" | "mode" | "notifications";
+export type SettingsTab = "connection" | "audio" | "video" | "mode" | "notifications";

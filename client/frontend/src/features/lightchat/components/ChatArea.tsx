@@ -1,6 +1,8 @@
 import { Bell, BellOff, CornerUpLeft, Hash, Search, Send, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { searchMessages } from "../logic";
 import { useLightChat } from "../store";
 import { MessageItem } from "./MessageItem";
@@ -43,8 +45,10 @@ function Typing({ names }: { names: string[] }) {
 }
 
 function Composer() {
-  const { channel, channelMessages, replyTo, setReplyTo, sendMessage, getUser } = useLightChat();
-  const [text, setText] = useState("");
+  const { channel, channelMessages, replyTo, setReplyTo, sendMessage, getUser, notifyTyping, ready } = useLightChat();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const text = drafts[channel?.id ?? ""] ?? "";
   const inputRef = useRef<HTMLInputElement>(null);
   const target = replyTo ? channelMessages.find((m) => m.id === replyTo) : undefined;
 
@@ -58,8 +62,12 @@ function Composer() {
       className="shrink-0 px-4 pb-4"
       onSubmit={(e) => {
         e.preventDefault();
-        sendMessage(text);
-        setText("");
+        if (!ready || !text.trim() || sending) return;
+        const id = channel.id;
+        setSending(true);
+        void sendMessage(text).then((sent) => {
+          if (sent) setDrafts((current) => current[id] === text ? { ...current, [id]: "" } : current);
+        }).finally(() => setSending(false));
       }}
     >
       {target && (
@@ -78,7 +86,11 @@ function Composer() {
         <input
           ref={inputRef}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            const value = e.target.value;
+            setDrafts((current) => ({ ...current, [channel.id]: value }));
+            if (e.target.value.trim()) notifyTyping();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && replyTo) setReplyTo(null);
           }}
@@ -88,7 +100,7 @@ function Composer() {
           maxLength={2000}
         />
         <Tip label="Invia (Invio)">
-          <IconButton label="Invia messaggio" type="submit" active={text.trim().length > 0} disabled={!text.trim()}>
+          <IconButton label="Invia messaggio" type="submit" active={text.trim().length > 0} disabled={!text.trim() || !ready || sending}>
             <Send className="h-4 w-4" />
           </IconButton>
         </Tip>
@@ -111,6 +123,11 @@ export function ChatArea() {
     setQuery,
     setDialog,
     toggleChannelMuted,
+    connected,
+    cloudEnabled,
+    cloudConnected,
+    connectionError,
+    reconnectChat,
   } = useLightChat();
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -139,6 +156,26 @@ export function ChatArea() {
       <header className="lc-glass flex h-12 shrink-0 items-center gap-2 border-x-0 border-t-0 px-4">
         <Hash className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <h1 className="min-w-0 truncate text-base font-semibold">{channel.name}</h1>
+        <span
+          className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+          title={connected ? "Connesso al canale condiviso" : "Non connesso"}
+          aria-live="polite"
+        >
+          <span
+            className={cn("h-2 w-2 rounded-full", connected ? "bg-online" : "bg-destructive")}
+            aria-hidden="true"
+          />
+          {connected ? "Connesso" : "Offline"}
+        </span>
+        {cloudEnabled && (
+          <span
+            className="shrink-0 text-xs text-muted-foreground"
+            role="status"
+            title={cloudConnected ? "Archivio persistente online connesso" : "Archivio persistente online non raggiungibile"}
+          >
+            Archivio {cloudConnected ? "sincronizzato" : "offline"}
+          </span>
+        )}
         <div className="flex-1" />
         <Tip label="Cerca nel canale (Ctrl+F)">
           <IconButton label="Cerca nel canale" active={search.open} onClick={() => (search.open ? closeSearch() : openSearch())}>
@@ -187,6 +224,12 @@ export function ChatArea() {
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-3" role="log" aria-label="Messaggi">
         {loading ? (
           <Skeleton />
+        ) : connectionError ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center" role="alert">
+            <h2 className="text-xl font-semibold">Impossibile caricare il canale</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">{connectionError}</p>
+            <button type="button" className={btnPrimary} onClick={reconnectChat}>Riprova</button>
+          </div>
         ) : channelMessages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface">

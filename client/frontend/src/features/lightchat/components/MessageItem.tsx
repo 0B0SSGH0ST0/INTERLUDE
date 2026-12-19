@@ -108,10 +108,12 @@ export function MessageItem({ message, query }: { message: Message; query: strin
                   : "lc-bubble-other rounded-tl-sm",
               )}
             >
-              {parent && (
+              {(parent || message.replyPreview) && (
                 <p className="mb-1.5 line-clamp-1 border-l-2 border-foreground/60 pl-2 text-xs">
-                  <span className="font-semibold">{getUser(parent.authorId).name}</span>{" "}
-                  {parent.text}
+                  <span className="font-semibold">
+                    {parent ? getUser(parent.authorId).name : message.replyPreview?.authorName}
+                  </span>{" "}
+                  {parent ? parent.text : message.replyPreview?.text}
                 </p>
               )}
               <p className="whitespace-pre-wrap break-words">

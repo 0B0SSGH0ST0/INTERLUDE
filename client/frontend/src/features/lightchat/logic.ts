@@ -46,10 +46,10 @@ export function effectiveNoise(noise: NoiseLevel, mode: Mode, game: boolean): st
   return mode === "quality" && !game ? "DeepFilterNet 3" : "RNNoise";
 }
 
-/** Maximum screen-share quality for the mode; a detected game caps it at 720p. */
-export function shareQuality(mode: Mode, game: boolean): string {
-  if (game) return "720p/30";
-  return mode === "quality" ? "2160p/60" : "1080p/30";
+/** Limite richiesto alla cattura schermo nella modalità corrente. */
+export function shareQuality(mode: Mode, game: boolean, fps = 30): string {
+  const height = game || mode === "ultra" ? 720 : 1080;
+  return `${height}p/${fps}`;
 }
 
 /** What the governor reduced when a game is in the foreground, shown in the gaming tooltip. */
@@ -102,4 +102,38 @@ export function slugifyChannel(name: string): string {
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9àèéìòù_-]/g, "")
     .slice(0, 32);
+}
+
+/** Limita l'attesa dell'interfaccia. L'operazione nativa continua fino alla sua conclusione. */
+export function withTimeout<T>(operation: Promise<T>, milliseconds: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), milliseconds);
+    operation.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Normalizza l'indirizzo LiveKit; la stringa vuota seleziona il server locale. */
+export function normalizeServerUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (!/^wss?:\/\//.test(trimmed) || /\s/.test(trimmed)) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.hostname && !url.hash ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function shouldSeedLocalDirectory(apiUrl: string, accessCode: string): boolean {
+  return !apiUrl.trim() && !accessCode.trim();
 }

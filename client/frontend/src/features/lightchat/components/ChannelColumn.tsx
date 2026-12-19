@@ -1,4 +1,4 @@
-import { BellOff, ChevronDown, Hash, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
+import { BellOff, ChevronDown, Hash, LayoutDashboard, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -155,7 +155,7 @@ function VoiceChannel({ channel }: { channel: Channel }) {
 }
 
 export function ChannelColumn() {
-  const { server, servers, voiceChannelId, leaveVoice, setDialog, toggleServerMuted } = useLightChat();
+  const { server, servers, voiceChannelId, leaveVoice, setDialog, toggleServerMuted, selectServer } = useLightChat();
   if (!server) return null;
   const text = server.channels.filter((c) => c.kind === "text");
   const voice = server.channels.filter((c) => c.kind === "voice");
@@ -175,6 +175,9 @@ export function ChannelColumn() {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="start">
+          <DropdownMenuItem onSelect={() => selectServer(server.id)}>
+            <LayoutDashboard className="h-4 w-4" /> Pagina del server
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog("invite")}>
             <UserPlus className="h-4 w-4" /> Invita persone
           </DropdownMenuItem>

@@ -10,8 +10,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots"] }
 
 livekit = { version = "=0.9.7", default-features = false, features = ["native", "rustls-tls-native-roots"] }
+# JPEG encoder puro Rust (MIT/Apache-2.0, nessuna dipendenza): serve solo a
+# produrre le anteprime remote `data:image/jpeg;base64,...` attese dalla UI.
+jpeg-encoder = "=0.6.0"
 
 jsonwebtoken = "9"
 cpal = "0.15"

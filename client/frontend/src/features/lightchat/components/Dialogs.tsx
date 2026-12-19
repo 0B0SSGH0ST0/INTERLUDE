@@ -1,5 +1,5 @@
 import { Check, Hash, Mic, Monitor, AppWindow } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   Dialog,
@@ -9,14 +9,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-import { AVATAR_COLORS, SHARE_SOURCES } from "../data";
-import { shareQuality, slugifyChannel } from "../logic";
-import { useLightChat } from "../store";
-import type { ChannelKind, DialogName, Status } from "../types";
+import { AVATAR_COLORS } from "../data";
+import { normalizeServerUrl, shareQuality, slugifyChannel } from "../logic";
+import { inviteToLink, useLightChat } from "../store";
+import type { ChannelKind, DialogName, SettingsTab, ShareSourceInfo, Status } from "../types";
 import { Avatar, btnGhost, btnPrimary, inputClass, labelClass, statusLabel } from "./ui";
+
+type Desktop = { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } };
+const desktop = () => (window as unknown as { __TAURI__?: Desktop }).__TAURI__;
+const invokeDesktop = <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+  const api = desktop();
+  return api ? api.core.invoke<T>(command, args) : Promise.reject(new Error("Desktop non disponibile"));
+};
 
 function Modal({
   name,
@@ -32,7 +40,7 @@ function Modal({
   const { dialog, setDialog } = useLightChat();
   return (
     <Dialog open={dialog === name} onOpenChange={(open) => !open && setDialog(null)}>
-      <DialogContent className="bg-popover sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto bg-popover sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -182,23 +190,313 @@ function CreateChannelForm() {
 }
 
 function InviteBody() {
+  const { channel, createInvite, acceptInvite, invites, toast, setDialog } = useLightChat();
+  const [link, setLink] = useState("");
+  const [input, setInput] = useState("");
+  const copy = () => {
+    if (!link) return;
+    void navigator.clipboard?.writeText(link).then(
+      () => toast("Link copiato", "Condividilo con chi vuoi invitare.", "success"),
+      () => toast("Copia non riuscita", "Seleziona e copia il testo manualmente.", "error"),
+    );
+  };
   return (
-    <p className="text-sm text-muted-foreground">
-      Gli inviti tramite link non sono ancora disponibili. Per provare la chat locale, apri due client sullo stesso computer e seleziona il canale general.
-    </p>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Il link contiene server, canale e nome della room LiveKit. Funziona tra client connessi allo stesso server.
+      </p>
+      <div className="space-y-1.5">
+        <p className={labelClass}>Link di invito per #{(channel?.name ?? "canale")}</p>
+        <div className="flex gap-2">
+          <input
+            readOnly
+            aria-label="Link di invito"
+            value={link}
+            placeholder="Genera un link"
+            className={inputClass}
+          />
+          <button type="button" className={btnGhost} onClick={() => setLink(createInvite())}>
+            Genera
+          </button>
+          <button type="button" className={btnPrimary} disabled={!link} onClick={copy}>
+            Copia
+          </button>
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <p className={labelClass}>Accetta un invito</p>
+        <div className="flex gap-2">
+          <input
+            aria-label="Incolla link di invito"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="lightchat://invite/…"
+            className={inputClass}
+          />
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={!input.trim()}
+            onClick={() => {
+              acceptInvite(input);
+              setInput("");
+              setDialog(null);
+            }}
+          >
+            Entra
+          </button>
+        </div>
+      </div>
+      {invites.length > 0 && (
+        <div className="space-y-1.5">
+          <p className={labelClass}>Inviti ricevuti</p>
+          <ul className="max-h-32 space-y-1 overflow-y-auto text-sm">
+            {invites.map((invite) => (
+              <li key={invite.room} className="flex items-center justify-between gap-2 rounded-md border border-input px-2 py-1">
+                <span className="min-w-0 truncate">
+                  {invite.serverName} / {invite.channelName}
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 text-accent-text hover:underline"
+                  onClick={() => {
+                    acceptInvite(inviteToLink(invite));
+                    setDialog(null);
+                  }}
+                >
+                  Entra
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!channel && (
+        <p role="alert" className="rounded-md border border-input bg-background p-2 text-xs">
+          Seleziona un canale testuale per generare un invito.
+        </p>
+      )}
+    </div>
   );
 }
 
 function SettingsBody() {
-  const { mode, setMode, setDialog } = useLightChat();
+  const { mode, setMode, setDialog, settings, patchSettings, devices, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
+    useLightChat();
+  const [serverUrlDraft, setServerUrlDraft] = useState(settings.serverUrl);
+  useEffect(() => setServerUrlDraft(settings.serverUrl), [settings.serverUrl]);
+  const [apiUrlDraft, setApiUrlDraft] = useState(settings.apiUrl);
+  const [accessCodeDraft, setAccessCodeDraft] = useState(settings.accessCode);
+  useEffect(() => {
+    setApiUrlDraft(settings.apiUrl);
+    setAccessCodeDraft(settings.accessCode);
+  }, [settings.apiUrl, settings.accessCode]);
+  const normalizedServerUrl = normalizeServerUrl(serverUrlDraft);
+  const normalizedApiUrl = (() => {
+    const value = apiUrlDraft.trim().replace(/\/+$/, "");
+    if (!value) return "";
+    try {
+      const parsed = new URL(value);
+      const localHttp = parsed.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+      return (parsed.protocol === "https:" || localHttp) && !parsed.search && !parsed.hash ? value : null;
+    } catch {
+      return null;
+    }
+  })();
+  const inputs = devices.filter((d) => d.kind === "input");
+  const outputs = devices.filter((d) => d.kind === "output");
+  const tabs: { id: SettingsTab; label: string }[] = [
+    { id: "connection", label: "Connessione" },
+    { id: "audio", label: "Audio" },
+    { id: "video", label: "Schermo" },
+    { id: "mode", label: "Aspetto" },
+    { id: "notifications", label: "Notifiche" },
+  ];
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <p className={labelClass}>Audio</p>
-        <p className="text-sm text-muted-foreground">Il client usa il microfono e le casse predefiniti di Windows. Puoi cambiarli nelle impostazioni di sistema.</p>
+      <nav aria-label="Categorie delle impostazioni" className="flex flex-wrap gap-1">
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" aria-pressed={settingsTab === tab.id}
+            className={settingsTab === tab.id ? btnPrimary : btnGhost} onClick={() => setSettingsTab(tab.id)}>
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+      {settingsTab === "connection" && (
+        <div className="space-y-3">
+          <div className="space-y-2 rounded-md border border-input p-3">
+            <p className={labelClass}>Archivio online LightChat</p>
+            <label htmlFor="settings-api-url" className="text-sm text-muted-foreground">Indirizzo API HTTPS</label>
+            <input
+              id="settings-api-url"
+              className={inputClass}
+              value={apiUrlDraft}
+              placeholder="https://chat.example.com"
+              aria-invalid={normalizedApiUrl === null}
+              onChange={(event) => setApiUrlDraft(event.target.value)}
+            />
+            <label htmlFor="settings-access-code" className="text-sm text-muted-foreground">Codice di accesso condiviso</label>
+            <input
+              id="settings-access-code"
+              type="password"
+              autoComplete="new-password"
+              className={inputClass}
+              value={accessCodeDraft}
+              onChange={(event) => setAccessCodeDraft(event.target.value)}
+            />
+            {normalizedApiUrl === null && <p role="alert" className="text-sm text-destructive">Usa HTTPS; HTTP è ammesso solo per localhost.</p>}
+            {(Boolean(apiUrlDraft.trim()) !== Boolean(accessCodeDraft.trim())) &&
+              <p role="alert" className="text-sm text-destructive">Inserisci sia l'indirizzo API sia il codice.</p>}
+            <p className="text-xs text-muted-foreground">
+              Se entrambi i campi restano vuoti, la chat usa la modalità locale. Il codice deve essere fornito dall'amministratore del server.
+            </p>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={
+                normalizedApiUrl === null ||
+                Boolean(apiUrlDraft.trim()) !== Boolean(accessCodeDraft.trim()) ||
+                (apiUrlDraft.trim() === settings.apiUrl && accessCodeDraft === settings.accessCode) ||
+                !!voiceChannelId
+              }
+              onClick={() => patchSettings({ apiUrl: normalizedApiUrl || "", accessCode: accessCodeDraft.trim() })}
+            >
+              Applica archivio online
+            </button>
+            {voiceChannelId && <p className="text-xs text-muted-foreground">Esci dalla chiamata prima di cambiare archivio.</p>}
+            <p className="text-xs text-muted-foreground">
+              Stato: {settings.apiUrl && settings.accessCode ? "online configurato" : "locale"}
+            </p>
+          </div>
+          <label htmlFor="settings-server-url" className={labelClass}>Indirizzo LiveKit</label>
+          <input
+            id="settings-server-url"
+            className={inputClass}
+            value={serverUrlDraft}
+            placeholder="ws://localhost:7880"
+            aria-invalid={normalizedServerUrl === null}
+            onChange={(event) => setServerUrlDraft(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Lascia vuoto per il server locale. Per un altro server inserisci un indirizzo ws:// o wss:// completo.
+          </p>
+          {normalizedServerUrl === null && <p role="alert" className="text-sm text-destructive">Indirizzo non valido.</p>}
+          {voiceChannelId && <p className="text-xs text-muted-foreground">Esci dalla chiamata vocale prima di cambiare server.</p>}
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={normalizedServerUrl === null || normalizedServerUrl === settings.serverUrl || !!voiceChannelId}
+            onClick={() => {
+              if (normalizedServerUrl !== null) patchSettings({ serverUrl: normalizedServerUrl });
+            }}
+          >
+            Applica indirizzo
+          </button>
+          <p className="text-xs text-muted-foreground">La chat si riconnette quando applichi il nuovo indirizzo.</p>
+        </div>
+      )}
+      {settingsTab === "audio" && <>
+      <div className="space-y-2">
+        <p className={labelClass}>Dispositivi</p>
+        <label htmlFor="settings-input-device" className="text-sm text-muted-foreground">Microfono</label>
+        <select
+          id="settings-input-device"
+          className={inputClass}
+          value={settings.inputDevice}
+          onChange={(e) => patchSettings({ inputDevice: e.target.value })}
+        >
+          <option value="Microfono predefinito">Microfono predefinito</option>
+          {inputs.map((d) => (
+            <option key={d.name} value={d.name}>{d.name}</option>
+          ))}
+        </select>
+        <label htmlFor="settings-output-device" className="text-sm text-muted-foreground">Uscita audio</label>
+        <select
+          id="settings-output-device"
+          className={inputClass}
+          value={settings.outputDevice}
+          onChange={(e) => patchSettings({ outputDevice: e.target.value })}
+        >
+          <option value="Altoparlanti predefiniti">Altoparlanti predefiniti</option>
+          {outputs.map((d) => (
+            <option key={d.name} value={d.name}>{d.name}</option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">Il cambio dispositivo richiede di rientrare nel canale vocale.</p>
+      </div>
+      <div className="space-y-3">
+        <p className={labelClass}>Volumi</p>
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-sm">
+            <label htmlFor="settings-input-volume">Microfono</label>
+            <span className="tabular-nums text-muted-foreground">{settings.inputVolume}%</span>
+          </div>
+          <Slider
+            id="settings-input-volume"
+            min={0}
+            max={200}
+            step={5}
+            value={[settings.inputVolume]}
+            onValueChange={(v) => patchSettings({ inputVolume: v[0] ?? 100 })}
+            aria-label="Volume microfono"
+          />
+          <div className="flex items-center gap-2" role="meter" aria-valuenow={inputLevel} aria-valuemin={0} aria-valuemax={100} aria-label="Livello microfono">
+            <div className="h-1.5 flex-1 overflow-hidden rounded bg-muted">
+              <div className="h-full bg-online transition-[width] duration-100" style={{ width: `${inputLevel}%` }} />
+            </div>
+            <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{inputLevel}%</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {voiceChannelId ? "Livello del microfono in tempo reale." : "Entra in un canale vocale per vedere il livello."}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-sm">
+            <label htmlFor="settings-output-volume">Ascolto</label>
+            <span className="tabular-nums text-muted-foreground">{settings.outputVolume}%</span>
+          </div>
+          <Slider
+            id="settings-output-volume"
+            min={0}
+            max={200}
+            step={5}
+            value={[settings.outputVolume]}
+            onValueChange={(v) => patchSettings({ outputVolume: v[0] ?? 100 })}
+            aria-label="Volume ascolto"
+          />
+        </div>
       </div>
       <div className="space-y-2">
-        <p className={labelClass}>Aspetto</p>
+        <p className={labelClass}>Push-to-talk</p>
+        <div className="flex items-center justify-between gap-3 rounded-md border border-input p-3">
+          <div className="text-sm">
+            <p>Trasmetti solo con il tasto premuto</p>
+            <p className="text-xs text-muted-foreground">Funziona solo durante una chiamata e fuori dai campi di testo.</p>
+          </div>
+          <Switch
+            checked={settings.pushToTalk}
+            onCheckedChange={(pushToTalk) => patchSettings({ pushToTalk })}
+            aria-label="Attiva push-to-talk"
+          />
+        </div>
+        {settings.pushToTalk && (
+          <div className="space-y-1.5">
+            <label htmlFor="settings-ptt-key" className="text-sm text-muted-foreground">Tasto (codice tastiera o carattere)</label>
+            <input
+              id="settings-ptt-key"
+              className={inputClass}
+              value={settings.pttKey}
+              maxLength={20}
+              onChange={(e) => patchSettings({ pttKey: e.target.value })}
+            />
+          </div>
+        )}
+      </div>
+      </>}
+      {settingsTab === "mode" && (
+      <div className="space-y-2">
+        <p className={labelClass}>Modalità</p>
         <div className="flex gap-2">
           {(["ultra", "quality"] as const).map(value => (
             <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
@@ -207,7 +505,43 @@ function SettingsBody() {
             </button>
           ))}
         </div>
+        <p className="text-sm text-muted-foreground">
+          Ultra usa uno sfondo più leggero e limita la condivisione a 720p. Qualità abilita lo sfondo elaborato e fino a 1080p.
+        </p>
       </div>
+      )}
+      {settingsTab === "video" && (
+        <div className="space-y-3">
+          <p className={labelClass}>Condivisione schermo</p>
+          <label htmlFor="settings-share-fps" className="text-sm text-muted-foreground">Fotogrammi al secondo</label>
+          <select id="settings-share-fps" className={inputClass} value={settings.shareFps}
+            onChange={(event) => patchSettings({ shareFps: event.target.value === "15" ? "15" : "30" })}>
+            <option value="15">15 fps</option>
+            <option value="30">30 fps</option>
+          </select>
+          <p className="text-xs text-muted-foreground">Il limite si applica alla prossima condivisione. La risoluzione dipende dalla modalità selezionata.</p>
+          <p className="text-xs text-muted-foreground">La cattura dell'audio di sistema non è disponibile in questa versione.</p>
+        </div>
+      )}
+      {settingsTab === "notifications" && (
+        <div className="space-y-3">
+          <p className={labelClass}>Nuovi messaggi</p>
+          {([
+            ["toasts", "Avvisi nell'app", "Mostra un avviso quando non stai leggendo il canale."],
+            ["sounds", "Suoni", "Riproduce un breve suono per i nuovi messaggi."],
+            ["mentionsOnly", "Solo menzioni", "Avvisa solo quando il messaggio contiene il tuo nome preceduto da @."],
+          ] as const).map(([key, title, description]) => (
+            <div key={key} className="flex items-center justify-between gap-3 rounded-md border border-input p-3">
+              <div>
+                <p className="text-sm font-medium">{title}</p>
+                <p className="text-xs text-muted-foreground">{description}</p>
+              </div>
+              <Switch checked={settings[key]} aria-label={title} onCheckedChange={(value) => patchSettings({ [key]: value })} />
+            </div>
+          ))}
+          <p className="text-xs text-muted-foreground">Gli avvisi riguardano il canale connesso e rispettano il silenziamento del server e del canale.</p>
+        </div>
+      )}
       <DialogFooter>
         <button type="button" className={btnPrimary} onClick={() => setDialog(null)}>Chiudi</button>
       </DialogFooter>
@@ -307,25 +641,50 @@ function ProfileForm() {
 }
 
 function ShareBody() {
-  const { share, setShare, voiceChannelId, mode, game, settings, patchSettings, setDialog, toast } =
-    useLightChat();
+  const { share, voiceChannelId, mode, game, settings, patchSettings, setDialog, startShare, stopShare } = useLightChat();
   const [kind, setKind] = useState<"screen" | "window">(share?.kind ?? "screen");
-  const [source, setSource] = useState(share?.label ?? SHARE_SOURCES.screen[0] ?? "");
-  const quality = shareQuality(mode, game);
-  const sources = SHARE_SOURCES[kind];
+  const [sources, setSources] = useState<ShareSourceInfo[]>([]);
+  const [sourceId, setSourceId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const quality = shareQuality(mode, game, Number(settings.shareFps));
+  const selected = sources.find((s) => s.id === sourceId) ?? null;
+
+  useEffect(() => {
+    if (share) return;
+    let cancelled = false;
+    setLoading(true);
+    void invokeDesktop<ShareSourceInfo[]>("screen_share_sources", { kind })
+      .then((list) => {
+        if (cancelled) return;
+        setSources(list);
+        setSourceId((current) => (list.some((s) => s.id === current) ? current : list[0]?.id ?? ""));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSources([]);
+          setSourceId("");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, share]);
 
   if (share) {
     return (
       <div className="space-y-4">
-        <div className="flex aspect-video items-center justify-center rounded-md border border-input bg-background text-center text-muted-foreground">
-          <div>
-            <Monitor className="mx-auto h-8 w-8" aria-hidden="true" />
-            <p className="mt-2 font-medium text-foreground">{share.label}</p>
-            <p className="text-xs">
-              Anteprima simulata · fino a {quality}
-              {share.audio ? " · con audio di sistema" : ""}
-            </p>
-          </div>
+        <div className="rounded-md border border-input bg-background p-4 text-sm">
+          <p className="font-medium text-foreground">{share.label}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Condivisione attiva ({share.kind === "screen" ? "schermo" : "finestra"}) nel canale vocale.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Limite attuale: fino a {share.maxHeight}p/{share.fps}.
+          </p>
         </div>
         <DialogFooter>
           <button type="button" className={btnGhost} onClick={() => setDialog(null)}>
@@ -334,10 +693,10 @@ function ShareBody() {
           <button
             type="button"
             className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-4 font-medium text-destructive-foreground"
+            disabled={busy}
             onClick={() => {
-              setShare(null);
-              setDialog(null);
-              toast("Condivisione interrotta");
+              setBusy(true);
+              void stopShare().finally(() => setBusy(false));
             }}
           >
             Interrompi condivisione
@@ -356,10 +715,7 @@ function ShareBody() {
             type="button"
             role="radio"
             aria-checked={kind === k}
-            onClick={() => {
-              setKind(k);
-              setSource(SHARE_SOURCES[k][0] ?? "");
-            }}
+            onClick={() => setKind(k)}
             className={cn(
               "flex h-9 items-center justify-center gap-2 rounded-md border font-medium",
               kind === k ? "border-primary bg-primary/20" : "border-input hover:bg-surface",
@@ -370,37 +726,36 @@ function ShareBody() {
           </button>
         ))}
       </div>
-      <div role="radiogroup" aria-label="Sorgente" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" aria-label="Sorgente" className="grid max-h-56 grid-cols-2 gap-2 overflow-auto pr-1">
+        {loading && <p className="col-span-2 text-xs text-muted-foreground">Ricerca sorgenti...</p>}
+        {!loading && sources.length === 0 && (
+          <p className="col-span-2 rounded-md border border-input bg-background p-2 text-xs text-muted-foreground">
+            Nessuna sorgente trovata. Verifica i permessi di registrazione schermo di Windows.
+          </p>
+        )}
         {sources.map((s) => (
           <button
-            key={s}
+            key={s.id}
             type="button"
             role="radio"
-            aria-checked={source === s}
-            onClick={() => setSource(s)}
+            aria-checked={sourceId === s.id}
+            onClick={() => setSourceId(s.id)}
             className={cn(
               "rounded-md border p-2 text-left",
-              source === s ? "border-primary bg-primary/20" : "border-input hover:bg-surface",
+              sourceId === s.id ? "border-primary bg-primary/20" : "border-input hover:bg-surface",
             )}
           >
             <span className="flex aspect-video items-center justify-center rounded bg-background text-muted-foreground">
               {kind === "screen" ? <Monitor className="h-6 w-6" /> : <AppWindow className="h-6 w-6" />}
             </span>
-            <span className="mt-1.5 block truncate text-xs">{s}</span>
+            <span className="mt-1.5 block truncate text-xs">{s.title}</span>
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <label htmlFor="share-audio">Includi l'audio di sistema</label>
-        <Switch
-          id="share-audio"
-          checked={settings.systemAudio}
-          onCheckedChange={(systemAudio) => patchSettings({ systemAudio })}
-        />
-      </div>
+      <p className="text-xs text-muted-foreground">L&apos;audio di sistema non è disponibile.</p>
       <p className="text-xs text-muted-foreground">
-        Qualità massima adesso: <span className="font-semibold text-foreground">{quality}</span>
-        {game ? " (ridotta: gioco in primo piano)" : mode === "ultra" ? " (modalità Ultra)" : " (modalità Qualità)"}
+        Qualità massima: <span className="font-semibold text-foreground">{quality}</span>
+        {game ? " (modalità gioco)" : mode === "ultra" ? " (modalità Ultra)" : " (modalità Qualità)"}.
       </p>
       {!voiceChannelId && (
         <p role="alert" className="rounded-md border border-input bg-background p-2 text-xs">
@@ -414,11 +769,11 @@ function ShareBody() {
         <button
           type="button"
           className={btnPrimary}
-          disabled={!voiceChannelId || !source}
+          disabled={!voiceChannelId || !selected || busy}
           onClick={() => {
-            setShare({ kind, label: source, audio: settings.systemAudio });
-            setDialog(null);
-            toast("Condivisione avviata", `${source} · fino a ${quality}`, "success");
+            if (!selected) return;
+            setBusy(true);
+            void startShare(selected.id, kind, selected.title).finally(() => setBusy(false));
           }}
         >
           Condividi

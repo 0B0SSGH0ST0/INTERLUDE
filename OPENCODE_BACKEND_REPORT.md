@@ -241,8 +241,10 @@ Uscita (locale):
   rimossa (niente pubblicazione "muta" orfana).
 - Un errore permanente del capturer (es. finestra chiusa) ferma il loop invece
   di ripubblicare all'infinito l'ultimo frame.
-- Invariato: capture via DesktopCapturer di libwebrtc, publish
-  `TrackSource::Screenshare` H264, FPS clamp 1–30, conversione BGRA→I420.
+- Capture via DesktopCapturer di libwebrtc, publish
+  `TrackSource::Screenshare` H264, limite selezionabile fino a 60 FPS
+  (TrackPublishOptions e ciclo di cattura configurati entrambi), conversione
+  BGRA→I420. Il default resta 30 FPS; l'effettivo dipende da PC, sorgente e rete.
 
 Ricezione (remota) — **nuova**, contratto esatto di `ScreenSharePanel.tsx`:
 
@@ -616,3 +618,44 @@ persistente, poi rimosso; non ha toccato il database locale esistente.
   dispositivi reali, come precisato nella sezione precedente.
 - L'integrazione e l'installer sono stati pubblicati su GitHub con il commit
   `f7c38dd` (`main`), senza force push.
+
+## Follow-up — redesign dell'interfaccia e condivisione a 60 FPS
+
+- File modificati: `client/frontend/src/features/lightchat/LightChatApp.tsx`,
+  `components/{BottomBar,ChannelColumn,ChatArea,Dialogs,ServerOverview,ServerRail,ThreadPanel}.tsx`,
+  `logic.ts`, `store.tsx`, `types.ts`, `client/frontend/src/styles.css`,
+  `client/frontend/tests/logic.test.mjs`, `client/src-tauri/src/video/mod.rs`,
+  `skills/lightchat-performance/SKILL.md` e `skills/lightchat-livekit/SKILL.md`.
+- La UI desktop ora usa un selettore orizzontale degli spazi, un pannello canali
+  con superficie arrotondata, una palette teal/mint e un dock chiamata separato
+  dal profilo. Le azioni esistenti di server, canali, chat, thread e impostazioni
+  restano collegate agli stessi comandi e allo stesso store.
+- L'impostazione FPS offre 15/30/60, conserva il valore in `localStorage` e mantiene il default a 30. La cattura
+Rust usa intervalli frazionari per 60 frame/s e imposta
+`VideoEncoding.max_framerate` secondo la versione
+  LiveKit bloccata (0.9.7), mantenendo i bitrate calcolati dai preset screenshare.
+- Il tetto attuale è 1080p e 1920 px sul lato lungo. “60 FPS” è un limite
+  richiesto all'encoder, non una garanzia: DesktopCapturer, codifica, CPU e rete
+  possono ridurre il rate effettivo. La preview JPEG ricevuta dalla UI resta
+  intenzionalmente limitata a 5 FPS / 1280 px e non è un flusso video a 60 FPS.
+- La verifica browser ha confermato il rendering del nuovo layout, la selezione
+  degli spazi e la persistenza visibile dell'opzione 60 FPS dopo chiusura e
+  riapertura delle impostazioni. Non equivale a una prova Tauri/LiveKit.
+- Verifiche finali: `npm run check` superato; `npm test` superato (10/10);
+  `npm run build` superato; `cargo check --locked` superato; `cargo test --locked`
+  superato (42 test libreria + 55 binario).
+- Build release superata:
+  `cargo build --release --locked --features tauri/custom-protocol`.
+- Eseguibile Windows aggiornato: `C:\lctarget\release\lightchat.exe`
+  (39.625.728 byte). La build segnala warning `dead_code` preesistenti; Vite
+  segnala un bundle JavaScript da 500,83 kB, ma termina con successo.
+- `cargo fmt -- --check` non è pulito per differenze di formattazione già
+  presenti in altri file Rust (`build.rs`, `audio/mod.rs`, `chat.rs`, ecc.);
+  non è stata applicata una riformattazione di massa fuori scope.
+- Installer Inno Setup non rigenerato in questo follow-up: `ISCC.exe` non è
+  disponibile nel PATH/percorso standard di questa macchina; l'installer già
+  presente non include il redesign e va ricostruito prima di distribuirlo.
+- Le prove con condivisione reale e misura FPS/CPU/RAM su Windows, invio a un
+  secondo PC e ricezione della traccia non sono state eseguite in questo ambiente.
+  Il profilo resta a 30 FPS per default; la scelta 60 FPS può aumentare CPU e
+  banda e non è stata profilata rispetto al budget.

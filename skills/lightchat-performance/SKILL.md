@@ -12,8 +12,14 @@ description: >
 ## Hard targets (BLOCK if exceeded)
 - Idle (no call): RAM < 30 MB, CPU < 0.5% single core, < 2% total 8-core
 - Voice call (1 person): RAM < 50 MB, CPU < 3% single core, < 5% total
-- Voice + 1080p screen share: RAM < 80 MB, CPU < 5% single core, < 10% total
-- Voice + 4K/60 screen share: RAM < 120 MB, CPU < 8% single core, < 15% total
+- Voice + screen share up to 1080p/60 (opt-in): RAM < 80 MB, CPU < 5% single core, < 10% total
+- Voice + 4K/60 screen share (future; not supported by current capture): RAM < 120 MB, CPU < 8% single core, < 15% total
+
+## Current screen-share ceiling
+- Capture is capped at 1920 px on the long edge and 1080 px high.
+- Users can request 15, 30, or 60 FPS; this is an encoder/capture ceiling, not a measured guarantee.
+- The remote UI preview remains JPEG at up to 1280 px and 5 FPS.
+- Keep 30 FPS as the default. Profile CPU, RAM, and network use on real Windows hardware before claiming the 60 FPS budget is met.
 
 ## Rules
 1. Before adding a dependency: estimate its RAM cost. If > 5 MB, justify. If > 20 MB, ASK.

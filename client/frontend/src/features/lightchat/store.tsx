@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { INITIAL_SETTINGS, ME } from "./data";
-import { formatTime, nextAudioState, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
+import { accentForeground, formatTime, nextAudioState, normalizeAccentColor, normalizeShareFps, normalizeTheme, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
 import type {
   AudioDeviceInfo,
   Channel,
@@ -57,7 +57,7 @@ const initialServers: Server[] = [
   {
     id: "lightchat",
     name: "LightChat",
-    color: "#4752c4",
+    color: "#87955a",
     muted: false,
     channels: [
       { id: "lightchat-general", name: "general", kind: "text", muted: false, unread: 0 },
@@ -199,7 +199,7 @@ function decodeInvite(code: string): WireInvite | null {
 
 function useLightChatState() {
   const [me, setMe] = useState<Profile>(() =>
-    readLocal("lc-profile", { name: "Colom", color: "#4752c4", status: "online", statusText: "" }),
+    readLocal("lc-profile", { name: "Colom", color: "#677d3c", status: "online", statusText: "" }),
   );
   const [servers, setServers] = useState<Server[]>(() => readLocal("lc-servers", initialServers));
   const [serverId, setServerId] = useState(servers[0]?.id ?? "lightchat");
@@ -226,18 +226,19 @@ function useLightChatState() {
     const saved = readLocal<Mode>("lc-mode", "ultra");
     return saved === "quality" ? "quality" : "ultra";
   });
-  const [game, setGame] = useState(false);
+  const [game, setGame] = useState(() => readLocal("lc-game-mode", false));
   const [share, setShare] = useState<ShareState | null>(null);
   const [settings, setSettings] = useState<Settings>(() => {
     const saved = readLocal<Partial<Settings>>("lc-settings", {});
-    const fps = String(saved.shareFps ?? "");
     return {
       ...INITIAL_SETTINGS,
       ...saved,
+      theme: normalizeTheme(saved.theme),
+      accentColor: normalizeAccentColor(saved.accentColor),
       serverUrl: typeof saved.serverUrl === "string" ? saved.serverUrl : "",
       apiUrl: typeof saved.apiUrl === "string" ? saved.apiUrl : "",
       accessCode: typeof saved.accessCode === "string" ? saved.accessCode : "",
-      shareFps: fps === "15" || fps === "30" ? fps : fps === "60" ? "30" : INITIAL_SETTINGS.shareFps,
+      shareFps: normalizeShareFps(saved.shareFps),
     };
   });
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -245,7 +246,7 @@ function useLightChatState() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [search, setSearch] = useState({ open: false, query: "", tick: 0 });
   const [dialog, rawSetDialog] = useState<DialogName | null>(null);
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("audio");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [chatAttempt, setChatAttempt] = useState(0);
@@ -291,6 +292,10 @@ function useLightChatState() {
   useEffect(() => {
     saveLocal("lc-mode", mode);
   }, [mode]);
+
+  useEffect(() => {
+    saveLocal("lc-game-mode", game);
+  }, [game]);
 
   // Inizializza l'audio delle notifiche dopo un gesto dell'utente.
   useEffect(() => {
@@ -625,6 +630,18 @@ function useLightChatState() {
   }, [mode]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", settings.theme);
+    root.classList.toggle("dark", settings.theme === "dark");
+    root.style.setProperty("--user-accent", settings.accentColor);
+    root.style.setProperty("--user-accent-foreground", accentForeground(settings.accentColor));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      settings.theme === "dark" ? "#12130f" : "#f3f0e8",
+    );
+  }, [settings.theme, settings.accentColor]);
+
+  useEffect(() => {
     const visibility = () => document.documentElement.setAttribute("data-paused", String(document.hidden));
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -646,7 +663,7 @@ function useLightChatState() {
       : users[id] ?? {
           id,
           name: id.startsWith("remote:") ? id.slice(7) : "Utente",
-          color: "#4752c4",
+          color: "#87955a",
           status: "online",
         };
 
@@ -1017,7 +1034,7 @@ function useLightChatState() {
         return [...current, {
           id: payload.serverId,
           name: payload.serverName,
-          color: "#4752c4",
+          color: "#87955a",
           muted: false,
           channels: [{ id: payload.channelId, name: payload.channelName, room: payload.room,
             kind: payload.room.startsWith("voice-") ? "voice" : "text", muted: false, unread: 0 }],
@@ -1037,7 +1054,7 @@ function useLightChatState() {
   };
 
   const setDialog = (next: DialogName | null) => rawSetDialog(next);
-  const openSettings = (tab: SettingsTab = "audio") => {
+  const openSettings = (tab: SettingsTab = "general") => {
     setSettingsTab(tab);
     rawSetDialog("settings");
   };
@@ -1070,6 +1087,15 @@ function useLightChatState() {
         toast("Push-to-talk non applicato", errorText(e), "error"));
       if (!patch.pushToTalk) void invoke("audio_set_ptt_active", { active: false }).catch(() => {});
     }
+  };
+  const resetSettings = () => {
+    if (voiceChannelId || voiceBusy.current) {
+      toast("Esci dalla chiamata", "Puoi ripristinare le impostazioni dopo aver lasciato la voce.", "error");
+      return;
+    }
+    patchSettings(INITIAL_SETTINGS);
+    setMode("ultra", true);
+    toast("Impostazioni ripristinate", "Preferenze e aspetto sono tornati ai valori predefiniti.", "success");
   };
   const setVolume = (id: string, value: number) => {
     setVolumes((current) => ({ ...current, [id]: value }));
@@ -1182,6 +1208,7 @@ function useLightChatState() {
     startShare,
     stopShare,
     patchSettings,
+    resetSettings,
     setReplyTo,
     setThreadId,
     openSearch,

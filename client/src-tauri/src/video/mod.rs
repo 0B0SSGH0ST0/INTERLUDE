@@ -3,6 +3,11 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use livekit::options::{
+    compute_appropriate_encoding, TrackPublishOptions, VideoCodec, VideoEncoding,
+};
+use livekit::prelude::*;
+use livekit::track::{LocalTrack, LocalVideoTrack, TrackSource};
 use livekit::webrtc::desktop_capturer::{
     CaptureError, DesktopCaptureSourceType, DesktopCapturer, DesktopCapturerOptions,
 };
@@ -10,16 +15,13 @@ use livekit::webrtc::native::yuv_helper::{argb_to_i420, i420_to_bgra};
 use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer, VideoFrame, VideoRotation};
 use livekit::webrtc::video_source::native::NativeVideoSource;
 use livekit::webrtc::video_source::{RtcVideoSource, VideoResolution};
-use livekit::options::{TrackPublishOptions, VideoCodec};
-use livekit::prelude::*;
-use livekit::track::{LocalTrack, LocalVideoTrack, TrackSource};
 use serde::Serialize;
 use thiserror::Error;
 
 /// Massimo lato lungo catturato (limita CPU/RAM/bitrate).
 const MAX_CAPTURE_EDGE: u32 = 1920;
 /// FPS massimo accettato dalla UI/comando.
-const MAX_FPS: u32 = 30;
+const MAX_FPS: u32 = 60;
 /// FPS minimo per evitare divisioni strane.
 const MIN_FPS: u32 = 1;
 /// Larghezza massima dell'anteprima remota inviata alla UI (limita CPU/RAM).
@@ -175,7 +177,7 @@ impl ScreenShareSession {
         fps: u32,
         max_height: u32,
     ) -> Result<Self, VideoError> {
-        let fps = fps.clamp(MIN_FPS, MAX_FPS);
+        let fps = normalize_fps(fps);
         // `max_height` è il limite di altezza richiesto dalla UI (720p/1080p);
         // la larghezza resta comunque limitata da MAX_CAPTURE_EDGE.
         let max_height = max_height.clamp(240, 1080);
@@ -203,6 +205,7 @@ impl ScreenShareSession {
             height: height as u32,
         };
         let native_source = NativeVideoSource::new(resolution, true);
+        let video_encoding = screen_share_encoding(width, height, fps);
         let track = LocalVideoTrack::create_video_track(
             "screenshare",
             RtcVideoSource::Native(native_source.clone()),
@@ -214,6 +217,7 @@ impl ScreenShareSession {
                 TrackPublishOptions {
                     source: TrackSource::Screenshare,
                     video_codec: VideoCodec::H264,
+                    video_encoding: Some(video_encoding),
                     ..Default::default()
                 },
             )
@@ -400,7 +404,7 @@ fn capture_loop(
         }
     });
 
-    let frame_every = Duration::from_millis((1000 / fps.max(MIN_FPS)) as u64);
+    let frame_every = Duration::from_secs_f64(1.0 / f64::from(fps.max(MIN_FPS)));
     let mut next = Instant::now();
     while !stop.load(Ordering::Relaxed) && !failed.load(Ordering::Relaxed) {
         capturer.capture_frame();
@@ -432,6 +436,16 @@ fn capture_loop(
         }
     }
     Ok(())
+}
+
+fn normalize_fps(fps: u32) -> u32 {
+    fps.clamp(MIN_FPS, MAX_FPS)
+}
+
+fn screen_share_encoding(width: u32, height: u32, fps: u32) -> VideoEncoding {
+    let mut encoding = compute_appropriate_encoding(true, width, height, VideoCodec::H264);
+    encoding.max_framerate = f64::from(fps);
+    encoding
 }
 
 fn take_latest(latest: &Arc<Mutex<Option<CapturedFrame>>>) -> Option<CapturedFrame> {
@@ -601,6 +615,18 @@ mod tests {
         assert_eq!(scale_to_limits(3840, 2160, 720, 1920), (1280, 720));
         assert_eq!(scale_to_limits(800, 600, 1080, 1920), (800, 600));
         assert_eq!(scale_to_limits(600, 2400, 1080, 1920), (270, 1080));
+    }
+
+    #[test]
+    fn screen_share_accepts_and_publishes_up_to_60_fps() {
+        assert_eq!(normalize_fps(15), 15);
+        assert_eq!(normalize_fps(30), 30);
+        assert_eq!(normalize_fps(60), 60);
+        assert_eq!(normalize_fps(120), 60);
+
+        let encoding = screen_share_encoding(1920, 1080, 60);
+        assert_eq!(encoding.max_framerate, 60.0);
+        assert!(encoding.max_bitrate > 0);
     }
 
     #[test]

@@ -78,12 +78,39 @@ cargo build --locked --features tauri/custom-protocol
 
 L’eseguibile è `client\src-tauri\target\debug\lightchat.exe` rispetto alla radice. Per la versione ottimizzata aggiungi `--release` al comando di build e cerca in `target\release\`.
 
+### Release e installer Windows
+
+Per creare l’eseguibile ottimizzato e il bundle Tauri NSIS, dalla cartella `client`:
+
+```powershell
+cargo tauri build --ci --bundles nsis -- --locked
+```
+
+Se `webrtc-sys` fallisce perché mancano header nel pacchetto WebRTC predefinito, puoi impostare `LK_CUSTOM_WEBRTC` alla radice di un pacchetto Windows x64 compatibile, che contenga `include\` e `lib\webrtc.lib`, prima della build:
+
+```powershell
+$env:LK_CUSTOM_WEBRTC = 'C:\percorso\del\pacchetto\win-x64-release'
+cargo tauri build --ci --bundles nsis -- --locked
+```
+
+La variabile vale per la sessione PowerShell corrente; non aggiungere al repository percorsi specifici del PC.
+
+Per generare anche `LightChat-Setup.exe`, installa Inno Setup dal [sito ufficiale](https://jrsoftware.org/inno-setup/downloads). Lo script usa `client\src-tauri\target\release\lightchat.exe` e `MicrosoftEdgeWebView2Setup.exe` nella stessa cartella. Se il bootstrapper manca, scaricalo dalla [pagina ufficiale Microsoft WebView2](https://go.microsoft.com/fwlink/p/?LinkId=2124703), salvalo come `client\src-tauri\target\release\MicrosoftEdgeWebView2Setup.exe` e verifica la firma digitale Microsoft. Dalla cartella `client` compila lo script:
+
+```powershell
+$iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'
+& $iscc ..\installer\LightChat.iss
+```
+
+L’installer Inno Setup viene creato in `client\src-tauri\target\release\bundle\inno\LightChat-Setup.exe`. Inno Setup 7 segnala che l’uso commerciale richiede una licenza appropriata: verifica i termini prima di distribuire commercialmente.
+
 ## 5. Verifica
 
 Da `client` esegui:
 
 ```powershell
 npm.cmd --prefix frontend run check
+npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 cd src-tauri
 cargo check --locked
@@ -100,4 +127,4 @@ Con il server attivo, apri due copie dell’eseguibile debug. Imposta nomi diver
 - **Errore durante la compilazione nativa** — verifica Build Tools C++ e Windows SDK, poi conserva il primo errore completo.
 - **Nessun audio** — verifica il microfono predefinito e i permessi di Windows, poi prova con cuffie e due utenti nello stesso canale.
 
-L’indirizzo attuale è `localhost`. La prova da due PC diversi richiede ulteriore configurazione e verifica del collegamento di rete.
+La connessione locale usa `localhost`. Per la prova su due PC su reti diverse segui [la guida della beta online](../README_BETA_ONLINE.md).

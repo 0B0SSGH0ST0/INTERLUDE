@@ -29,7 +29,24 @@ test("deafen restores the previous microphone setting", () => {
 test("screen sharing uses the selected limit and frame rate", () => {
   assert.equal(logic.shareQuality("ultra", false, 15), "720p/15");
   assert.equal(logic.shareQuality("quality", false, 30), "1080p/30");
-  assert.equal(logic.shareQuality("quality", true, 30), "720p/30");
+  assert.equal(logic.shareQuality("quality", true, 60), "720p/60");
+  assert.equal(logic.shareQuality("quality", false, 60), "1080p/60");
+});
+
+test("screen share settings retain 60 fps and safely normalize unsupported values", () => {
+  assert.equal(logic.normalizeShareFps("60"), "60");
+  assert.equal(logic.normalizeShareFps(60), "60");
+  assert.equal(logic.normalizeShareFps("15"), "15");
+  assert.equal(logic.normalizeShareFps("120"), "30");
+});
+
+test("theme and accent settings safely normalize persisted values", () => {
+  assert.equal(logic.normalizeTheme("light"), "light");
+  assert.equal(logic.normalizeTheme("unknown"), "dark");
+  assert.equal(logic.normalizeAccentColor("#c46a52"), "#c46a52");
+  assert.equal(logic.normalizeAccentColor("red"), "#d7ed78");
+  assert.equal(logic.accentForeground("#ffffff"), "#252916");
+  assert.equal(logic.accentForeground("#000000"), "#f6fbf9");
 });
 
 test("search includes thread replies and ignores case", () => {

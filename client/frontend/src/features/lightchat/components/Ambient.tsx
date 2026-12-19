@@ -16,7 +16,7 @@ export function Ambient() {
       <div
         className="lc-glow absolute -left-24 top-1/3 h-[480px] w-[480px] rounded-full"
         style={{
-          background: "radial-gradient(circle, rgba(88,101,242,0.45) 0%, rgba(88,101,242,0) 70%)",
+          background: "radial-gradient(circle, color-mix(in srgb, var(--user-accent) 24%, transparent) 0%, transparent 70%)",
         }}
       />
       {PARTICLES.map((p) => (

@@ -1,64 +1,65 @@
-import { Plus } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { initials } from "../logic";
 import { useLightChat } from "../store";
-import { Tip } from "./ui";
 
 export function ServerRail() {
-  const { servers, serverId, selectServer, setDialog } = useLightChat();
+  const { servers, server, selectServer, setDialog } = useLightChat();
+  const unread = (id: string) =>
+    servers.find((item) => item.id === id)?.channels.reduce((count, channel) => count + channel.unread, 0) ?? 0;
+
   return (
-    <nav
-      aria-label="Server"
-      className="flex w-[72px] shrink-0 flex-col items-center gap-2 overflow-y-auto bg-rail py-3"
-    >
-      {servers.map((s) => {
-        const active = s.id === serverId;
-        const unread = s.channels.reduce((n, c) => n + c.unread, 0);
-        return (
-          <div key={s.id} className="relative flex w-full justify-center">
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute left-0 top-1/2 w-1 -translate-y-1/2 rounded-r bg-foreground",
-                active ? "h-8" : unread > 0 ? "h-2" : "h-0",
-              )}
-            />
-            <Tip label={s.name} side="right">
-              <button
-                type="button"
-                aria-label={`${s.name}${unread > 0 ? `, ${unread} messaggi non letti` : ""}`}
-                aria-current={active ? "true" : undefined}
-                onClick={() => selectServer(s.id)}
-                className={cn(
-                  "lc-server-icon relative flex h-12 w-12 items-center justify-center font-semibold text-primary-foreground",
-                  active ? "rounded-2xl" : "rounded-full",
-                )}
-                style={{ background: s.color }}
-              >
-                {initials(s.name)}
-                {unread > 0 && !active && (
-                  <span className="absolute -bottom-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-rail bg-destructive px-1 text-[11px] font-bold text-destructive-foreground">
-                    {unread}
-                  </span>
-                )}
-              </button>
-            </Tip>
-          </div>
-        );
-      })}
-      <div className="h-px w-8 bg-surface" aria-hidden="true" />
-      <Tip label="Crea un server" side="right">
-        <button
-          type="button"
-          aria-label="Crea un server"
-          onClick={() => setDialog("createServer")}
-          className="lc-server-icon flex h-12 w-12 items-center justify-center rounded-full bg-surface text-online"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
-      </Tip>
-    </nav>
+    <div className="lc-space-picker">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="lc-space-select" aria-label="Seleziona spazio">
+            <span className="lc-space-badge" style={{ backgroundColor: server?.color ?? "#d7ed78" }}>
+              {server ? initials(server.name) : "LC"}
+            </span>
+            <span className="lc-space-select-copy">
+              <small>STAI ESPLORANDO</small>
+              <strong>{server?.name ?? "Nessuno"}</strong>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-72">
+          <DropdownMenuLabel>Le tue community</DropdownMenuLabel>
+          {servers.map((item) => {
+            const count = unread(item.id);
+            const active = item.id === server?.id;
+            return (
+              <DropdownMenuItem key={item.id} onSelect={() => selectServer(item.id)} className="gap-3 py-2">
+                <span className="lc-menu-space-icon" style={{ backgroundColor: item.color }}>
+                  {initials(item.name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{item.name}</span>
+                  <small className="block text-xs text-muted-foreground">
+                    {item.channels.length} {item.channels.length === 1 ? "canale" : "canali"}
+                    {count > 0 ? ` · ${count} non letti` : ""}
+                  </small>
+                </span>
+                {active && <Check className="h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />}
+              </DropdownMenuItem>
+            );
+          })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setDialog("createServer")}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Aggiungi una community
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

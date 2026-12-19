@@ -1,84 +1,32 @@
-# Consegna per l’AI che prosegue LightChat
+# Consegna per completare la beta LightChat
 
-## Obiettivo
+## Stato e verifiche da ripetere
 
-Continua LightChat partendo dal codice presente in questo repository. È un client desktop Windows per chat testuale e chiamate vocali, con Rust, Tauri 2, React e LiveKit. L’utente vuole un’app utilizzabile e desidera completare le funzioni mancanti mantenendo l’interfaccia integrata.
+Il client Windows usa React, Tauri e Rust. LiveKit gestisce audio e schermo. L’API in `server/api/` usa PostgreSQL per la cronologia condivisa in modalità online. Il frontend attuale è in `client/frontend/`. La guida di hosting è [README_BETA_ONLINE.md](../README_BETA_ONLINE.md).
 
-Il repository privato è [0B0SSGH0ST0/LightChat](https://github.com/0B0SSGH0ST0/LightChat). Serve un account GitHub con accesso. Parti dall’ultimo commit disponibile su `main` e leggi anche `AGENTS.md` prima di modificare file.
+Il redesign e il limite di cattura 15/30/60 FPS sono presenti nel codice. L’anteprima remota viene ancora inviata alla UI come JPEG fino a 5 FPS. L’audio di sistema durante la condivisione non è disponibile. Il report precedente non dimostra una chiamata reale fra due PC su reti diverse. Le prestazioni effettive e l’installazione della nuova versione richiedono una prova dedicata.
 
-## Prima sessione su un PC nuovo
+## Prompt da passare all’altra AI
 
-1. Segui [SETUP_WINDOWS.md](SETUP_WINDOWS.md) per installare gli strumenti, clonare il repository e avviare i servizi.
-2. Esegui `git status` e `git log -1 --oneline`. Conserva eventuali modifiche locali già presenti.
-3. Leggi `README.md`, `AGENTS.md`, `client/INTEGRAZIONE.md` e questo documento. Confronta le note con il codice attuale.
-4. Esegui le verifiche di base riportate sotto. Registra gli errori effettivi e riproducili prima di correggerli.
-5. Avvia due istanze sullo stesso PC per verificare chat e voce. Se mancano Docker, microfono o accesso al PC Windows, indica quali prove restano da eseguire.
+Apri il repository LightChat e leggi `AGENTS.md`, `README.md`, `README_BETA_ONLINE.md` e questo documento. Controlla `git status` e conserva le modifiche locali. Parti dal codice esistente. Completa la beta Windows per due persone su reti diverse e documenta ciò che riesci a verificare.
 
-## Mappa del codice
+1. Verifica prima frontend, client Rust e API con i rispettivi test e build bloccati ai lockfile. Correggi i problemi riproducibili, aggiungendo test per le correzioni. Registra i comandi e gli esiti.
+2. Ricostruisci l’eseguibile Windows e gli installer distribuiti a partire dallo stesso commit e dal frontend aggiornato. Controlla che l’installer avvii la versione appena costruita su una macchina Windows pulita. Indica versione, data e percorso degli artefatti.
+3. Esegui una prova con due client reali e un’istanza LiveKit/API/PostgreSQL raggiungibile da entrambe le reti. Verifica creazione dei server e canali, inviti, messaggi, thread, reazioni e recupero dopo il riavvio dell’API. Verifica anche chiamata bidirezionale, dispositivi, mute, deafen, PTT, volume individuale e rientro dopo una disconnessione.
+4. Verifica la condivisione di schermo e finestra in entrambe le direzioni. Misura gli FPS ricevuti e risolvi il limite della preview a 5 FPS se l’obiettivo è la visione fluida. Verifica le opzioni 15/30/60 FPS su cattura e ricezione. L’audio di sistema è ancora assente, quindi implementalo se rientra nella beta oppure indica chiaramente il limite.
+5. Misura CPU, RAM e banda a riposo, in chiamata e durante lo share. Riporta hardware e metodo. Controlla anche avvio senza server, timeout, riconnessione, passaggio rapido tra canali, notifiche e impostazioni che devono produrre effetti reali.
+6. Aggiorna le guide Windows e di hosting con i passaggi provati per Milano e Monza, inclusi avvio e ripristino dei dati. Elimina soltanto file dimostrabilmente inutilizzati. Rispetta i limiti di modifica in `AGENTS.md` e non pubblicare modifiche senza autorizzazione.
 
-- `client/frontend/src/features/lightchat/` contiene l’interfaccia React integrata, lo stato e la logica della chat.
-- `client/src-tauri/src/main.rs` espone i comandi Tauri. `net/mod.rs` gestisce le connessioni LiveKit, `audio/mod.rs` l’audio e `chat.rs` i messaggi.
-- `client/src-tauri/Cargo.toml` e `Cargo.lock` definiscono le dipendenze Rust. Mantieni il lockfile coerente con le modifiche.
-- `server/docker-compose.yml` avvia LiveKit, Redis e PostgreSQL. Leggi i limiti di modifica in `AGENTS.md` prima di intervenire sulla configurazione.
-- `client/src/` contiene materiale precedente. Verifica gli effettivi punti di ingresso prima di modificarlo.
+Concludi con file modificati, test riusciti, percorsi degli installer, limiti rimasti e prove non eseguite. Se mancano secondo PC, servizi o dispositivi, lascia istruzioni riproducibili e non dichiarare superata la prova.
 
-## Stato da verificare
+## Ultima verifica locale
 
-Il client dispone di collegamenti per chat, voce, mute e deafen. Server e canali creati nell’interfaccia e la cronologia sono salvati localmente. Thread e reazioni sono locali. La connessione usa `localhost:7880`, quindi il percorso documentato è una prova sullo stesso PC. La condivisione schermo, gli inviti e il volume per partecipante richiedono implementazione. La selezione avanzata dei dispositivi nell’interfaccia richiede collegamento effettivo.
-
-Nella sessione di preparazione sono passati il controllo TypeScript, la build frontend, `cargo check --locked`, `cargo test --locked` e una build debug con frontend incorporato. La build release e una chiamata reale fra due istanze restano da verificare. L’ultimo problema Docker segnalato riguardava il motore Desktop non avviato. Queste informazioni sono una base storica, da confermare sulla macchina corrente.
-
-## Priorità di lavoro
-
-### 1. Rendere affidabile il percorso esistente
-
-- Avvia i servizi e prova due client con identità diverse nello stesso canale testuale e vocale.
-- Verifica invio e ricezione in entrambe le direzioni, mute, deafen, uscita e rientro. Controlla che l’interfaccia mostri gli errori e che le risorse audio vengano rilasciate all’uscita.
-- Prova l’avvio con server assente e la perdita di connessione. Evita pulsanti che mostrano uno stato connesso quando la connessione è fallita.
-- Correggi i problemi riproducibili e aggiungi test unitari per la logica modificata.
-
-### 2. Completare la chat condivisa
-
-- Progetta la sincronizzazione di server, canali, messaggi, reazioni e thread fra client. Definisci identificatori stabili, ordine e gestione dei duplicati.
-- Decidi come conservare e recuperare la cronologia dopo il riavvio. Verifica prima l’uso effettivo di PostgreSQL nel codice.
-- Aggiungi indicatori di presenza e messaggi non letti dove utili. Prova il rientro di un client dopo una disconnessione.
-
-### 3. Migliorare la voce
-
-- Collega la selezione dei dispositivi audio e il volume individuale ai controlli reali, dove supportati.
-- Valuta push-to-talk, gestione del cambio dispositivo e riconnessione. Verifica che mute e deafen abbiano effetto sulle tracce effettive.
-- Misura RAM e CPU durante una chiamata e confronta i risultati con gli obiettivi di `AGENTS.md`. Riporta hardware e metodo di misura.
-
-### 4. Funzioni successive
-
-- Valuta condivisione schermo su Windows e inviti dopo aver stabilizzato chat e voce.
-- Per l’uso su due PC, definisci come configurare l’indirizzo del server e verifica la connettività reale. L’indirizzo `localhost` identifica il PC su cui gira ciascun client.
-- Mantieni coerenti i controlli dell’interfaccia con le funzionalità effettive. Segnala chiaramente le funzioni ancora indisponibili.
-
-## Verifiche automatiche
-
-Dalla radice del progetto in PowerShell:
-
-```powershell
-npm.cmd --prefix client/frontend ci
-npm.cmd --prefix client/frontend run check
-npm.cmd --prefix client/frontend run build
-cd client/src-tauri
-cargo check --locked
-cargo test --locked
-cargo build --locked --features tauri/custom-protocol
-```
-
-Per la build ottimizzata esegui anche `cargo build --locked --release --features tauri/custom-protocol`. Il primo avvio può richiedere tempo. Per la prova manuale usa `target/debug/lightchat.exe` dopo aver costruito il frontend.
-
-## Regole di consegna
-
-- Segui `AGENTS.md`, inclusi i limiti sulle modifiche alla configurazione del server e sulle nuove dipendenze. Spiega ogni dipendenza aggiunta.
-- Lavora per cambiamenti piccoli e verificabili. Crea un branch `feat/...` o `fix/...` e usa messaggi di commit descrittivi.
-- Non sovrascrivere modifiche locali altrui. Non includere file `.env`, cartelle `target`, `node_modules` o output di build nel commit.
-- Prima di dichiarare completato un lavoro, esegui le verifiche pertinenti. Riporta comandi, risultati, prove manuali mancanti e limiti rimasti.
-- Se non puoi accedere al repository o eseguire una prova, dichiaralo e continua con il lavoro indipendente possibile. Pubblica sul repository solo con l’autorizzazione dell’utente.
-
-## Prompt da consegnare insieme al link
-
-> Apri il repository LightChat indicato in questa guida. Leggi `AGENTS.md`, `README.md` e `docs/AI_HANDOFF.md`. Prepara l’ambiente seguendo `docs/SETUP_WINDOWS.md`, verifica lo stato reale e completa le priorità in ordine. Implementa e testa le funzioni mancanti senza ricreare il progetto. Al termine elenca modifiche, verifiche riuscite, prove ancora necessarie e istruzioni per avviare l’app.
+- 2026-12-19: frontend `check`, 11 test e build completati. La build segnala un bundle JavaScript minificato sopra 500 kB.
+- Client Rust: `cargo check --locked` e `cargo test --locked` completati usando `LK_CUSTOM_WEBRTC` con il pacchetto Windows x64 verificato; 97 test passati. Restano avvisi `dead_code`.
+- API: 16 test passati con `cargo test --locked --manifest-path server/api/Cargo.toml`.
+- Release Windows e bundle Tauri NSIS creati con `cargo tauri build --ci --bundles nsis -- --locked`. L’eseguibile è `client/src-tauri/target/release/lightchat.exe`.
+- Inno Setup 7.1.1, scaricato dal sito ufficiale e con firma Authenticode valida, ha generato `client/src-tauri/target/release/bundle/inno/LightChat-Setup.exe`. Il bootstrapper WebView2 incluso ha firma Microsoft valida.
+- Gli artefatti sotto `releases/` erano già modificati localmente e non sono stati sovrascritti. Nessun commit o push effettuato.
+- La prova d’installazione su Windows pulito e la prova reale LiveKit/API/PostgreSQL con due client non sono state eseguite. L’anteprima visuale frontend è stata controllata in browser a 390 e 1024 px e con entrambi i temi; non verifica i servizi desktop.
+- Inno Setup 7.1.1 mostra l’avviso “Non-commercial use only”: verificare la licenza prima di una distribuzione commerciale.
+- Verificare anche la riapertura di un’area online con cache vuota e l’ingresso tramite invito, controllando che lo stato condiviso rimanga coerente dopo un aggiornamento o riavvio.

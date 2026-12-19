@@ -1,4 +1,4 @@
-import { Bell, BellOff, Hash, Mic, Plus, UserPlus } from "lucide-react";
+import { Bell, BellOff, MessageCircle, Mic, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { useLightChat } from "../store";
@@ -10,7 +10,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
   const { selectChannel, renameChannel, toggleChannelMuted, voiceChannelId } = useLightChat();
   const [name, setName] = useState(channel.name);
   const [saving, setSaving] = useState(false);
-  const Icon = channel.kind === "text" ? Hash : Mic;
+  const Icon = channel.kind === "text" ? MessageCircle : Mic;
   return (
     <li className="space-y-2 rounded-lg border border-glass bg-panel p-3">
       <div className="flex items-center gap-2">
@@ -52,16 +52,16 @@ export function ServerOverview() {
 function ServerOverviewContent() {
   const { server, setDialog, updateServer, toggleServerMuted, connected } = useLightChat();
   const [name, setName] = useState(server?.name ?? "");
-  const [color, setColor] = useState(server?.color ?? "#4752c4");
+  const [color, setColor] = useState(server?.color ?? "#87955a");
   const [saving, setSaving] = useState(false);
   if (!server) return null;
   return (
-    <section aria-label={`Pagina di ${server.name}`} className="relative z-10 min-w-0 flex-1 overflow-y-auto p-6">
+    <section aria-label={`Pagina di ${server.name}`} className="lc-overview relative z-10 min-w-0 flex-1 overflow-y-auto p-6">
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="flex flex-wrap items-center gap-4">
           <div className="h-12 w-12 shrink-0 rounded-xl" style={{ backgroundColor: server.color }} aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className={labelClass}>Server</p>
+            <p className={labelClass}>COMMUNITY</p>
             <h1 className="break-words text-2xl font-semibold">{server.name}</h1>
           </div>
           <span className="text-sm text-muted-foreground" aria-live="polite">
@@ -102,7 +102,7 @@ function ServerOverviewContent() {
           const channels = server.channels.filter((channel) => channel.kind === kind);
           return (
             <section key={kind} className="space-y-2">
-              <h2 className="text-lg font-semibold">{kind === "text" ? "Canali testuali" : "Canali vocali"}</h2>
+              <h2 className="lc-overview-heading text-lg font-semibold">{kind === "text" ? "Conversazioni" : "Stanze voce"}</h2>
               {channels.length ? (
                 <ul className="space-y-2">{channels.map((channel) => <ChannelRow key={channel.id} channel={channel} />)}</ul>
               ) : <p className="text-sm text-muted-foreground">Nessun canale presente.</p>}

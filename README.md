@@ -1,12 +1,14 @@
 # LightChat
 
-Client desktop per chat e chiamate vocali, realizzato con Tauri 2, Rust, React e LiveKit. Il server locale si avvia con Docker Compose.
+LightChat è un client desktop Windows per chat e chiamate vocali, realizzato con Tauri 2, Rust, React e LiveKit. L’API con PostgreSQL conserva i dati condivisi nella modalità online.
 
-## Da dove iniziare
+Il centro impostazioni include tema scuro/chiaro, colore principale personalizzabile e preferenze locali persistenti. Il ripristino delle impostazioni non elimina profilo, server o messaggi.
+
+## Guide
 
 - [Installazione e avvio su Windows](docs/SETUP_WINDOWS.md)
-- [Consegna completa per un’altra AI](docs/AI_HANDOFF.md)
-- [Note di integrazione del client](client/INTEGRAZIONE.md)
+- [Configurazione della beta online](README_BETA_ONLINE.md)
+- [Consegna e attività rimanenti](docs/AI_HANDOFF.md)
 - [Regole di lavoro](AGENTS.md)
 
 ## Struttura
@@ -14,24 +16,36 @@ Client desktop per chat e chiamate vocali, realizzato con Tauri 2, Rust, React e
 | Percorso | Contenuto |
 | --- | --- |
 | `client/frontend/` | Interfaccia React e Vite |
-| `client/src-tauri/` | Applicazione Rust e configurazione Tauri |
-| `server/` | Docker Compose e configurazione LiveKit |
-| `skills/` | Istruzioni di progetto per le AI |
-| `docs/` | Avvio e consegna del progetto |
+| `client/src-tauri/` | Client Rust e configurazione Tauri |
+| `server/api/` | API e migrazioni PostgreSQL |
+| `server/` | Servizi locali Docker |
+| `installer/` | Ricetta Inno Setup |
+| `releases/` | Eseguibili e installer distribuiti |
 
-## Avvio rapido
+## Avvio locale su Windows
 
-Su Windows installa prima gli strumenti indicati nella [guida](docs/SETUP_WINDOWS.md). Da PowerShell, nella cartella clonata:
+Dalla radice del progetto, con Docker Desktop attivo e gli strumenti indicati nella guida Windows
 
 ```powershell
 docker compose -f server/docker-compose.yml up -d
 npm.cmd --prefix client/frontend ci
-cd client
+Set-Location client
 cargo tauri dev
 ```
 
-Il client è configurato per LiveKit su `localhost:7880`. Per provare chat e voce apri due istanze sullo stesso PC con nomi diversi. La guida spiega come creare l’eseguibile autonomo.
+Per usare due PC su reti diverse, segui la guida della beta online. In locale la connessione predefinita usa `localhost`, che indica il PC su cui gira il client.
 
-## Stato
+## Verifiche
 
-Il client integra chat e voce tramite LiveKit, con dati dell’interfaccia salvati localmente. La prova completa con due client richiede Docker in esecuzione e dispositivi audio funzionanti. Condivisione schermo, inviti e controllo del volume individuale richiedono ancora lavoro. Consulta la [consegna](docs/AI_HANDOFF.md) per priorità e verifiche.
+```powershell
+npm.cmd --prefix client/frontend run check
+npm.cmd --prefix client/frontend test
+npm.cmd --prefix client/frontend run build
+Set-Location client/src-tauri
+cargo check --locked
+cargo test --locked
+Set-Location ../..
+cargo test --locked --manifest-path server/api/Cargo.toml
+```
+
+La prova completa richiede due client reali con microfono, audio e condivisione schermo. L’anteprima schermo remota è limitata a 5 FPS. Le opzioni 15/30/60 FPS impostano il limite richiesto alla cattura.

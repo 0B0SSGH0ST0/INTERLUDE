@@ -88,35 +88,29 @@ export function MessageItem({ message, query }: { message: Message; query: strin
         <article
           aria-label={`Messaggio di ${author.name} alle ${message.time}`}
           className={cn(
-            "group flex gap-3 px-4 py-1.5",
-            own && "flex-row-reverse",
+            "lc-message-item group flex gap-3",
+            own && "lc-own-message",
             message.fresh && "lc-msg-in",
           )}
           onAnimationEnd={(e) => e.currentTarget.classList.remove("lc-msg-in")}
         >
-          <Avatar user={author} size={36} />
-          <div className={cn("flex min-w-0 max-w-[72%] flex-col", own ? "items-end" : "items-start")}>
-            <div className="mb-1 flex items-baseline gap-2">
+          <Avatar user={author} size={34} />
+          <div className="flex min-w-0 max-w-[78ch] flex-1 flex-col items-start">
+            <div className="lc-message-meta mb-1 flex items-baseline gap-2">
               <span className="font-semibold">{author.name}</span>
+              {own && <span className="lc-message-role">TU</span>}
               <time className="text-xs text-muted-foreground">{message.time}</time>
             </div>
-            <div
-              className={cn(
-                "rounded-2xl px-3.5 py-2 leading-relaxed",
-                own
-                  ? "lc-bubble-own rounded-tr-sm text-primary-foreground"
-                  : "lc-bubble-other rounded-tl-sm",
-              )}
-            >
+            <div className="lc-message-copy">
               {(parent || message.replyPreview) && (
-                <p className="mb-1.5 line-clamp-1 border-l-2 border-foreground/60 pl-2 text-xs">
+                <p className="lc-reply-quote mb-2 line-clamp-1">
                   <span className="font-semibold">
                     {parent ? getUser(parent.authorId).name : message.replyPreview?.authorName}
                   </span>{" "}
                   {parent ? parent.text : message.replyPreview?.text}
                 </p>
               )}
-              <p className="whitespace-pre-wrap break-words">
+              <p className="lc-message-body whitespace-pre-wrap break-words">
                 <Highlight text={message.text} query={query} />
               </p>
             </div>

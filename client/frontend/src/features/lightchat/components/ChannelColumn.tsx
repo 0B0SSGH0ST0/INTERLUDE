@@ -1,4 +1,4 @@
-import { BellOff, ChevronDown, Hash, LayoutDashboard, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
+import { BellOff, ChevronDown, LayoutDashboard, MessageCircle, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { Avatar, IconButton, Tip, labelClass } from "./ui";
 
 function SectionTitle({ title, onAdd, addLabel }: { title: string; onAdd: () => void; addLabel: string }) {
   return (
-    <div className="mt-4 flex items-center justify-between px-2">
+    <div className="lc-sidebar-section-title">
       <h3 className={labelClass}>{title}</h3>
       <Tip label={addLabel}>
         <IconButton label={addLabel} className="h-6 w-6" onClick={onAdd}>
@@ -40,16 +40,16 @@ function TextChannel({ channel }: { channel: Channel }) {
         onClick={() => selectChannel(channel.id)}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left",
+          "lc-channel-row flex h-9 w-full items-center gap-2 rounded-xl px-3 text-left",
           active
-            ? "lc-channel-in bg-surface font-medium text-foreground"
+            ? "lc-channel-in lc-channel-active font-medium text-foreground"
             : channel.unread > 0
-              ? "font-semibold text-foreground hover:bg-surface"
-              : "text-muted-foreground hover:bg-surface hover:text-foreground",
+              ? "font-semibold text-foreground"
+              : "text-muted-foreground",
         )}
         onAnimationEnd={(e) => e.currentTarget.classList.remove("lc-channel-in")}
       >
-        <Hash className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{channel.name}</span>
         {channel.muted && (
           <BellOff className="h-3.5 w-3.5 shrink-0" aria-label="Notifiche silenziate" />
@@ -86,7 +86,7 @@ function VoiceMember({ userId }: { userId: string }) {
       {!isMe && volume !== 100 && <span className="text-xs tabular-nums">{volume}%</span>}
     </>
   );
-  const rowClass = "flex h-8 w-full items-center gap-2 rounded-md pl-3 pr-2 text-left text-muted-foreground";
+  const rowClass = "lc-voice-member flex h-8 w-full items-center gap-2 rounded-lg pl-3 pr-2 text-left text-muted-foreground";
   if (isMe) return <li className={rowClass}>{row}</li>;
   return (
     <li>
@@ -133,15 +133,15 @@ function VoiceChannel({ channel }: { channel: Channel }) {
         aria-pressed={joined}
         aria-label={`Canale vocale ${channel.name}, ${members.length} partecipanti${joined ? ", sei connesso" : ". Entra"}`}
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left",
+          "lc-channel-row lc-voice-row flex h-9 w-full items-center gap-2 rounded-xl px-3 text-left",
           joined
-            ? "bg-surface font-medium text-foreground"
-            : "text-muted-foreground hover:bg-surface hover:text-foreground",
+            ? "lc-channel-active font-medium text-foreground"
+            : "text-muted-foreground",
         )}
       >
         <Mic className={cn("h-4 w-4 shrink-0", joined && "text-online")} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-        {members.length === 0 && <span className="text-xs">vuoto</span>}
+        {members.length === 0 && <span className="lc-empty-presence">libera</span>}
       </button>
       {members.length > 0 && (
         <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-surface">
@@ -163,17 +163,22 @@ export function ChannelColumn() {
   const voiceServer = servers.find((s) => s.channels.some((c) => c.id === voiceChannelId));
 
   return (
-    <aside className="flex w-[240px] shrink-0 flex-col bg-panel" aria-label={`Canali di ${server.name}`}>
+    <aside className="lc-sidebar flex shrink-0 flex-col" aria-label={`Canali di ${server.name}`}>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex h-12 w-full shrink-0 items-center justify-between gap-2 border-b border-glass px-4 text-left font-semibold hover:bg-surface"
-          >
-            <span className="min-w-0 truncate">{server.name}</span>
-            <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
-        </DropdownMenuTrigger>
+        <div className="lc-sidebar-heading">
+          <div className="min-w-0 flex-1">
+            <p className="lc-eyebrow">COMMUNITY</p>
+            <h2 className="truncate text-lg font-semibold">{server.name}</h2>
+            <p className="mt-1 truncate text-xs text-muted-foreground">
+              {text.length} conversazioni <span aria-hidden="true">·</span> {voice.length} stanze voce
+            </p>
+          </div>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="lc-sidebar-menu-button" aria-label="Opzioni dello spazio">
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+        </div>
         <DropdownMenuContent className="w-56" align="start">
           <DropdownMenuItem onSelect={() => selectServer(server.id)}>
             <LayoutDashboard className="h-4 w-4" /> Pagina del server
@@ -194,9 +199,9 @@ export function ChannelColumn() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div className="lc-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <SectionTitle
-          title="Canali testuali"
+          title="Conversazioni"
           addLabel="Crea canale"
           onAdd={() => setDialog("createChannel")}
         />
@@ -206,7 +211,7 @@ export function ChannelColumn() {
           ))}
         </ul>
         <SectionTitle
-          title="Canali vocali"
+          title="Stanze voce"
           addLabel="Crea canale vocale"
           onAdd={() => setDialog("createChannel")}
         />
@@ -218,9 +223,9 @@ export function ChannelColumn() {
       </div>
 
       {voiceChannel && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-glass px-3 py-2">
+        <div className="lc-voice-connection flex shrink-0 items-center gap-2">
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-online">Voce connessa</p>
+            <p className="font-semibold text-online">Sessione live</p>
             <p className="truncate text-xs text-muted-foreground">
               {voiceChannel.name} · {voiceServer?.name}
             </p>

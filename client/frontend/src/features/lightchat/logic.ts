@@ -1,4 +1,4 @@
-import type { Message, Mode, NoiseLevel, Reaction } from "./types";
+import type { Message, Mode, Reaction, ShareFps, Theme } from "./types";
 
 /** Adds the user's reaction, or removes it when they already reacted with that emoji. */
 export function toggleReaction(reactions: Reaction[], emoji: string, userId: string): Reaction[] {
@@ -38,51 +38,36 @@ export function nextAudioState(
   return { muted: true, deafened: true, mutedBeforeDeafen: state.muted };
 }
 
-/** Noise suppression engine actually in use, given the setting, the mode and a detected game. */
-export function effectiveNoise(noise: NoiseLevel, mode: Mode, game: boolean): string {
-  if (noise === "off") return "Disattivata";
-  if (noise === "rnnoise") return "RNNoise";
-  if (noise === "dfn3") return game ? "RNNoise" : "DeepFilterNet 3";
-  return mode === "quality" && !game ? "DeepFilterNet 3" : "RNNoise";
-}
-
 /** Limite richiesto alla cattura schermo nella modalità corrente. */
 export function shareQuality(mode: Mode, game: boolean, fps = 30): string {
   const height = game || mode === "ultra" ? 720 : 1080;
   return `${height}p/${fps}`;
 }
 
-/** What the governor reduced when a game is in the foreground, shown in the gaming tooltip. */
-export function gamingReductions(input: {
-  modeBeforeGame: Mode;
-  autoUltra: boolean;
-  noise: NoiseLevel;
-  sharing: boolean;
-}): string[] {
-  const out: string[] = [];
-  const wasQuality = input.modeBeforeGame === "quality";
-  if (wasQuality && input.autoUltra) out.push("Modalità passata da ✨ Qualità a ⚡ Ultra");
-  const usedDfn = input.noise === "dfn3" || (input.noise === "auto" && wasQuality);
-  if (usedDfn) out.push("Noise suppression: DeepFilterNet 3 → RNNoise");
-  if (wasQuality) out.push("Compressore voce disattivato");
-  out.push(
-    input.sharing
-      ? "Condivisione schermo limitata a 720p"
-      : "Condivisione schermo: massimo 720p",
-  );
-  out.push("Priorità del processo ridotta (sotto il normale)");
-  return out;
+/** Retains only supported frame-rate values from persisted or user-provided settings. */
+export function normalizeShareFps(value: unknown): ShareFps {
+  if (value === "15" || value === 15) return "15";
+  if (value === "60" || value === 60) return "60";
+  return "30";
 }
 
-/** Parameters of the two performance modes (brief, section 5). */
-export const MODE_SPEC: { label: string; ultra: string; quality: string }[] = [
-  { label: "Screen share max", ultra: "1080p/30", quality: "2160p/60" },
-  { label: "Noise suppression", ultra: "RNNoise", quality: "DeepFilterNet 3" },
-  { label: "Compressore voce", ultra: "No", quality: "Sì (2:1, −20 dBFS)" },
-  { label: "Bitrate Opus", ultra: "32 kbps", quality: "64 kbps" },
-  { label: "Sfocatura sfondi", ultra: "Off (sfondi opachi)", quality: "On" },
-  { label: "Animazioni continue", ultra: "Off", quality: "On (in pausa se nascosta)" },
-];
+export function normalizeTheme(value: unknown): Theme {
+  return value === "light" ? "light" : "dark";
+}
+
+export function normalizeAccentColor(value: unknown): string {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "#d7ed78";
+}
+
+export function accentForeground(color: string): string {
+  const normalized = normalizeAccentColor(color);
+  const channels = [1, 3, 5].map((offset) => {
+    const channel = Number.parseInt(normalized.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+  return luminance > 0.179 ? "#252916" : "#f6fbf9";
+}
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

@@ -54,10 +54,10 @@ export function ScreenSharePanel() {
   const current = selected ? frames[selected] : undefined;
   if (!shares.length) return null;
   return (
-    <section aria-label="Schermi condivisi" className="shrink-0 border-b border-glass bg-panel p-3">
+    <section aria-label="Schermi condivisi" className="lc-screen-share shrink-0 border-b border-glass bg-panel p-3">
       <div className="flex flex-wrap items-center gap-2">
         <MonitorPlay className="h-4 w-4 text-online" aria-hidden="true" />
-        <span className="text-sm font-semibold">Schermi condivisi</span>
+        <span className="lc-audio-eyebrow">IN DIRETTA · SCHERMI</span>
         {shares.map((share) => (
           <button key={share.trackSid} type="button" className={btnGhost}
             aria-pressed={selected === share.trackSid}

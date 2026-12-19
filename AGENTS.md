@@ -1,24 +1,25 @@
-﻿# LightChat — AGENTS.md
+# LightChat — AGENTS.md
 
 ## Stack
-Rust + Tauri 2 + LiveKit (Docker) + DeepFilterNet 3 + Opus + H.264 HW
+
+Rust, Tauri 2, React, Vite, LiveKit, PostgreSQL e Docker.
 
 ## Commands
-- Build: `cargo build --release`
-- Run dev: `cargo tauri dev`
-- Test: `cargo test`
-- Test single: `cargo test -- audio::dfn3`
-- Lint: `cargo clippy -- -D warnings`
-- Docker server: `docker compose -f server/docker-compose.yml up -d`
-- Docker server logs: `docker compose -f server/docker-compose.yml logs -f livekit`
+
+- Frontend: `npm.cmd --prefix client/frontend ci`, poi `npm.cmd --prefix client/frontend run check`, `npm.cmd --prefix client/frontend test` e `npm.cmd --prefix client/frontend run build`.
+- Client Rust: dalla cartella `client/src-tauri`, `cargo check --locked` e `cargo test --locked`.
+- Build Windows: dalla cartella `client`, `cargo tauri build --ci --bundles nsis -- --locked`.
+- API: dalla radice, `cargo test --locked --manifest-path server/api/Cargo.toml`.
+- Servizi locali: `docker compose -f server/docker-compose.yml up -d`.
 
 ## Architecture
-- `client/src/audio/` — pipeline: HPF → AEC3 → AGC → DFN3 → Opus
-- `client/src/video/` — screen capture, H.264 HW encode, simulcast
-- `client/src/net/` — LiveKit SDK, WebSocket
-- `client/src/ui/` — componenti UI (Tauri webview, no Electron)
-- `server/` — LiveKit + Redis + Postgres (Docker)
-- `shared/proto/` — tipi condivisi
+
+- `client/frontend/src/features/lightchat/` contiene l’interfaccia React e lo stato.
+- `client/src-tauri/src/audio/`, `video/` e `net/` gestiscono audio, schermo e LiveKit.
+- `client/src-tauri/src/chat.rs`, `directory.rs` e `protocol.rs` gestiscono chat e struttura dei workspace.
+- `client/src-tauri/src/cloud.rs` comunica con l’API in modalità online.
+- `server/api/` contiene l’API e le migrazioni PostgreSQL.
+- `server/` contiene anche i servizi locali Docker.
 
 ## Rules (MUST)
 - RAM target: < 80 MB attivo. Se un cambio supera il target, spiega perché.

@@ -1,4 +1,4 @@
-import { Check, Hash, Mic, Monitor, AppWindow } from "lucide-react";
+import { AppWindow, Check, MessageCircle, Mic, Monitor } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 import { AVATAR_COLORS } from "../data";
-import { normalizeServerUrl, shareQuality, slugifyChannel } from "../logic";
+import { normalizeServerUrl, normalizeShareFps, shareQuality, slugifyChannel } from "../logic";
 import { inviteToLink, useLightChat } from "../store";
 import type { ChannelKind, DialogName, SettingsTab, ShareSourceInfo, Status } from "../types";
 import { Avatar, btnGhost, btnPrimary, inputClass, labelClass, statusLabel } from "./ui";
@@ -40,7 +40,12 @@ function Modal({
   const { dialog, setDialog } = useLightChat();
   return (
     <Dialog open={dialog === name} onOpenChange={(open) => !open && setDialog(null)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto bg-popover sm:max-w-md">
+      <DialogContent
+        className={cn(
+          "max-h-[90vh] overflow-y-auto bg-popover",
+          name === "settings" ? "w-[min(900px,calc(100vw-2rem))] sm:max-w-3xl" : "sm:max-w-md",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -126,7 +131,7 @@ function CreateChannelForm() {
   const [kind, setKind] = useState<ChannelKind>("text");
   const slug = slugifyChannel(name);
   const kinds: { id: ChannelKind; label: string; hint: string; icon: ReactNode }[] = [
-    { id: "text", label: "Testuale", hint: "Messaggi, reazioni e thread", icon: <Hash className="h-4 w-4" /> },
+    { id: "text", label: "Conversazione", hint: "Messaggi, reazioni e thread", icon: <MessageCircle className="h-4 w-4" /> },
     { id: "voice", label: "Vocale", hint: "Voce e condivisione schermo", icon: <Mic className="h-4 w-4" /> },
   ];
   return (
@@ -174,7 +179,7 @@ function CreateChannelForm() {
           className={inputClass}
         />
         <p className="text-xs text-muted-foreground">
-          {slug ? `Verrà creato come ${kind === "text" ? "#" : ""}${slug}` : "Lettere, numeri e trattini."}
+        {slug ? `Nome breve: ${slug}` : "Lettere, numeri e trattini."}
         </p>
       </div>
       <DialogFooter>
@@ -206,7 +211,7 @@ function InviteBody() {
         Il link contiene server, canale e nome della room LiveKit. Funziona tra client connessi allo stesso server.
       </p>
       <div className="space-y-1.5">
-        <p className={labelClass}>Link di invito per #{(channel?.name ?? "canale")}</p>
+        <p className={labelClass}>Link di invito per {channel?.name ?? "canale"}</p>
         <div className="flex gap-2">
           <input
             readOnly
@@ -281,9 +286,10 @@ function InviteBody() {
 }
 
 function SettingsBody() {
-  const { mode, setMode, setDialog, settings, patchSettings, devices, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
+  const { mode, setMode, game, toggleGame, setDialog, settings, patchSettings, resetSettings, devices, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
     useLightChat();
   const [serverUrlDraft, setServerUrlDraft] = useState(settings.serverUrl);
+  const [confirmReset, setConfirmReset] = useState(false);
   useEffect(() => setServerUrlDraft(settings.serverUrl), [settings.serverUrl]);
   const [apiUrlDraft, setApiUrlDraft] = useState(settings.apiUrl);
   const [accessCodeDraft, setAccessCodeDraft] = useState(settings.accessCode);
@@ -307,22 +313,92 @@ function SettingsBody() {
   const inputs = devices.filter((d) => d.kind === "input");
   const outputs = devices.filter((d) => d.kind === "output");
   const tabs: { id: SettingsTab; label: string }[] = [
+    { id: "general", label: "Generali" },
+    { id: "appearance", label: "Aspetto e colori" },
     { id: "connection", label: "Connessione" },
     { id: "audio", label: "Audio" },
-    { id: "video", label: "Schermo" },
-    { id: "mode", label: "Aspetto" },
+    { id: "video", label: "Condivisione schermo" },
+    { id: "mode", label: "Prestazioni" },
     { id: "notifications", label: "Notifiche" },
   ];
   return (
-    <div className="space-y-4">
-      <nav aria-label="Categorie delle impostazioni" className="flex flex-wrap gap-1">
+    <div className="space-y-4 sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-6 sm:space-y-0">
+      <nav aria-label="Categorie delle impostazioni" className="flex flex-wrap gap-1 sm:flex-col">
         {tabs.map((tab) => (
           <button key={tab.id} type="button" aria-pressed={settingsTab === tab.id}
-            className={settingsTab === tab.id ? btnPrimary : btnGhost} onClick={() => setSettingsTab(tab.id)}>
+            className={`${settingsTab === tab.id ? btnPrimary : btnGhost} justify-start sm:w-full`}
+            onClick={() => setSettingsTab(tab.id)}>
             {tab.label}
           </button>
         ))}
       </nav>
+      <div className="min-w-0 space-y-4">
+      {settingsTab === "general" && (
+        <div className="space-y-4">
+          <section className="space-y-2 rounded-lg border border-input p-4">
+            <h3 className="font-semibold">Scorciatoie da tastiera</h3>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span>Apri la ricerca</span><kbd className="rounded border border-input px-2 py-1">Ctrl F</kbd>
+            </div>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span>Push-to-talk</span><kbd className="rounded border border-input px-2 py-1">{settings.pttKey}</kbd>
+            </div>
+            <p className="text-xs text-muted-foreground">Il tasto PTT si modifica nella sezione Audio e funziona fuori dai campi di testo.</p>
+          </section>
+          <section className="space-y-2 rounded-lg border border-input p-4">
+            <h3 className="font-semibold">Preferenze locali</h3>
+            <p className="text-sm text-muted-foreground">Le impostazioni e l’aspetto vengono salvati su questo dispositivo. Il ripristino non elimina server, messaggi o profilo.</p>
+            <button type="button" className={btnGhost} disabled={!!voiceChannelId}
+              onClick={() => setConfirmReset(true)}>Ripristina impostazioni predefinite</button>
+            {confirmReset && (
+              <div className="space-y-2 rounded-md border border-destructive/40 p-3" role="group" aria-label="Conferma ripristino">
+                <p className="text-sm">La connessione tornerà alla modalità locale e il client si riconnetterà. I dati personali e i messaggi non verranno cancellati.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={btnGhost} onClick={() => setConfirmReset(false)}>Annulla</button>
+                  <button type="button" className={btnPrimary} onClick={() => {
+                    resetSettings();
+                    setConfirmReset(false);
+                  }}>Conferma ripristino</button>
+                </div>
+              </div>
+            )}
+            {voiceChannelId && <p className="text-xs text-muted-foreground">Esci dalla chiamata per ripristinare anche le impostazioni di connessione.</p>}
+          </section>
+          <section className="rounded-lg border border-input p-4">
+            <h3 className="font-semibold">Informazioni su LightChat</h3>
+            <p className="mt-1 text-sm text-muted-foreground">LightChat Desktop · versione 0.1.0</p>
+            <p className="text-xs text-muted-foreground">Client Tauri, interfaccia React e servizi vocali LiveKit.</p>
+          </section>
+        </div>
+      )}
+      {settingsTab === "appearance" && (
+        <div className="space-y-4">
+          <section className="space-y-2">
+            <h3 className={labelClass}>Tema</h3>
+            <div className="flex gap-2">
+              {([{ id: "dark", label: "Scuro" }, { id: "light", label: "Chiaro" }] as const).map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={settings.theme === id}
+                  className={settings.theme === id ? btnPrimary : btnGhost}
+                  onClick={() => patchSettings({ theme: id })}>{label}</button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Il tema si applica subito e resta salvato su questo dispositivo.</p>
+          </section>
+          <section className="space-y-2">
+            <label htmlFor="settings-accent-color" className={labelClass}>Colore principale</label>
+            <div className="flex items-center gap-3">
+              <input id="settings-accent-color" type="color" value={settings.accentColor}
+                className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1"
+                onChange={(event) => patchSettings({ accentColor: event.target.value })} />
+              <span className="font-mono text-sm uppercase">{settings.accentColor}</span>
+              <button type="button" className={btnGhost} onClick={() => patchSettings({ accentColor: "#d7ed78" })}>
+                Ripristina colore
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">Personalizza pulsanti, selezioni e indicatori. Modifica applicata immediatamente.</p>
+          </section>
+        </div>
+      )}
       {settingsTab === "connection" && (
         <div className="space-y-3">
           <div className="space-y-2 rounded-md border border-input p-3">
@@ -495,19 +571,28 @@ function SettingsBody() {
       </div>
       </>}
       {settingsTab === "mode" && (
-      <div className="space-y-2">
-        <p className={labelClass}>Modalità</p>
-        <div className="flex gap-2">
-          {(["ultra", "quality"] as const).map(value => (
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-              className={mode === value ? btnPrimary : btnGhost}>
-              {value === "ultra" ? "Ultra" : "Qualità"}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Ultra usa uno sfondo più leggero e limita la condivisione a 720p. Qualità abilita lo sfondo elaborato e fino a 1080p.
-        </p>
+      <div className="space-y-4">
+        <section className="space-y-2">
+          <p className={labelClass}>Effetti dell’interfaccia</p>
+          <div className="flex gap-2">
+            {(["ultra", "quality"] as const).map(value => (
+              <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+                className={mode === value ? btnPrimary : btnGhost}>
+                {value === "ultra" ? "Ultra" : "Qualità"}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Ultra usa uno sfondo più leggero e limita la condivisione a 720p. Qualità abilita lo sfondo elaborato e fino a 1080p.
+          </p>
+        </section>
+        <section className="flex items-center justify-between gap-3 rounded-md border border-input p-3">
+          <div className="text-sm">
+            <p className="font-medium">Modalità gioco</p>
+            <p className="text-xs text-muted-foreground">Riduce la risoluzione massima dello schermo condiviso a 720p. La scelta resta salvata.</p>
+          </div>
+          <Switch checked={game} onCheckedChange={toggleGame} aria-label="Attiva modalità gioco" />
+        </section>
       </div>
       )}
       {settingsTab === "video" && (
@@ -515,11 +600,15 @@ function SettingsBody() {
           <p className={labelClass}>Condivisione schermo</p>
           <label htmlFor="settings-share-fps" className="text-sm text-muted-foreground">Fotogrammi al secondo</label>
           <select id="settings-share-fps" className={inputClass} value={settings.shareFps}
-            onChange={(event) => patchSettings({ shareFps: event.target.value === "15" ? "15" : "30" })}>
+            onChange={(event) => patchSettings({ shareFps: normalizeShareFps(event.target.value) })}>
             <option value="15">15 fps</option>
             <option value="30">30 fps</option>
+            <option value="60">60 fps</option>
           </select>
-          <p className="text-xs text-muted-foreground">Il limite si applica alla prossima condivisione. La risoluzione dipende dalla modalità selezionata.</p>
+          <p className="text-xs text-muted-foreground">
+            Il limite si applica alla prossima condivisione; i 60 fps effettivi dipendono da cattura, PC e rete.
+            La preview JPEG degli altri partecipanti resta limitata a 5 fps.
+          </p>
           <p className="text-xs text-muted-foreground">La cattura dell'audio di sistema non è disponibile in questa versione.</p>
         </div>
       )}
@@ -545,6 +634,7 @@ function SettingsBody() {
       <DialogFooter>
         <button type="button" className={btnPrimary} onClick={() => setDialog(null)}>Chiudi</button>
       </DialogFooter>
+      </div>
     </div>
   );
 }

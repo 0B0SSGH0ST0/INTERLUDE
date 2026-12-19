@@ -1,4 +1,4 @@
-import { Bell, BellOff, CornerUpLeft, Hash, Search, Send, UserPlus, X } from "lucide-react";
+import { Bell, BellOff, CornerUpLeft, MessageCircle, Search, Send, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ function Composer() {
           </IconButton>
         </div>
       )}
-      <div className={`lc-glass flex items-center gap-2 px-3 py-2 focus-within:ring-2 focus-within:ring-accent-text ${target ? "rounded-b-lg" : "rounded-lg"}`}>
+      <div className={`lc-glass lc-composer flex items-center gap-2 focus-within:ring-2 focus-within:ring-accent-text ${target ? "rounded-b-lg" : ""}`}>
         <input
           ref={inputRef}
           value={text}
@@ -94,8 +94,8 @@ function Composer() {
           onKeyDown={(e) => {
             if (e.key === "Escape" && replyTo) setReplyTo(null);
           }}
-          aria-label={`Messaggio per #${channel.name}`}
-          placeholder={`Scrivi in #${channel.name}`}
+          aria-label={`Messaggio per ${channel.name}`}
+          placeholder="Condividi un pensiero…"
           className="h-8 min-w-0 flex-1 bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden"
           maxLength={2000}
         />
@@ -152,12 +152,15 @@ export function ChatArea() {
   }
 
   return (
-    <section className="relative z-10 flex min-w-0 flex-1 flex-col" aria-label={`Canale ${channel.name}`}>
-      <header className="lc-glass flex h-12 shrink-0 items-center gap-2 border-x-0 border-t-0 px-4">
-        <Hash className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h1 className="min-w-0 truncate text-base font-semibold">{channel.name}</h1>
+    <section className="lc-chat-view relative z-10 flex min-w-0 flex-1 flex-col" aria-label={`Conversazione ${channel.name}`}>
+      <header className="lc-glass lc-chat-header flex h-12 shrink-0 items-center gap-2 border-x-0 border-t-0">
+        <MessageCircle className="lc-conversation-mark h-5 w-5 shrink-0" aria-hidden="true" />
+        <div className="lc-chat-heading min-w-0">
+          <span>CONVERSAZIONE</span>
+          <h1 className="min-w-0 truncate">{channel.name}</h1>
+        </div>
         <span
-          className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+          className="lc-chat-status flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
           title={connected ? "Connesso al canale condiviso" : "Non connesso"}
           aria-live="polite"
         >
@@ -178,12 +181,13 @@ export function ChatArea() {
         )}
         <div className="flex-1" />
         <Tip label="Cerca nel canale (Ctrl+F)">
-          <IconButton label="Cerca nel canale" active={search.open} onClick={() => (search.open ? closeSearch() : openSearch())}>
+          <IconButton className="h-7 w-7 sm:h-8 sm:w-8" label="Cerca nel canale" active={search.open} onClick={() => (search.open ? closeSearch() : openSearch())}>
             <Search className="h-4 w-4" />
           </IconButton>
         </Tip>
         <Tip label={channel.muted ? "Riattiva notifiche del canale" : "Silenzia notifiche del canale"}>
           <IconButton
+            className="h-7 w-7 sm:h-8 sm:w-8"
             label={channel.muted ? "Riattiva notifiche del canale" : "Silenzia notifiche del canale"}
             aria-pressed={channel.muted}
             onClick={() => toggleChannelMuted(channel.id)}
@@ -192,7 +196,7 @@ export function ChatArea() {
           </IconButton>
         </Tip>
         <Tip label="Invita persone">
-          <IconButton label="Invita persone" onClick={() => setDialog("invite")}>
+          <IconButton className="h-7 w-7 sm:h-8 sm:w-8" label="Invita persone" onClick={() => setDialog("invite")}>
             <UserPlus className="h-4 w-4" />
           </IconButton>
         </Tip>
@@ -208,8 +212,8 @@ export function ChatArea() {
             onKeyDown={(e) => {
               if (e.key === "Escape") closeSearch();
             }}
-            aria-label={`Cerca in #${channel.name}`}
-            placeholder={`Cerca in #${channel.name}`}
+            aria-label={`Cerca in ${channel.name}`}
+            placeholder={`Cerca in ${channel.name}`}
             className={inputClass}
           />
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-live="polite">
@@ -221,7 +225,7 @@ export function ChatArea() {
         </div>
       )}
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-3" role="log" aria-label="Messaggi">
+      <div ref={listRef} className="lc-message-log min-h-0 flex-1 overflow-y-auto py-3" role="log" aria-label="Messaggi">
         {loading ? (
           <Skeleton />
         ) : connectionError ? (
@@ -233,11 +237,12 @@ export function ChatArea() {
         ) : channelMessages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface">
-              <Hash className="h-8 w-8" aria-hidden="true" />
+              <MessageCircle className="h-8 w-8" aria-hidden="true" />
             </span>
-            <h2 className="text-xl font-semibold">Benvenuto in #{channel.name}</h2>
+            <span className="lc-empty-kicker">UNO SPAZIO APERTO</span>
+            <h2 className="lc-empty-title">Le idee iniziano<br />con un messaggio.</h2>
             <p className="max-w-sm text-muted-foreground">
-              Qui non c'è ancora nessun messaggio. Scrivi il primo oppure invita qualcuno.
+              Questa conversazione è tutta da scrivere. Lascia il primo pensiero o invita qualcuno a unirsi.
             </p>
             <button type="button" className={btnPrimary} onClick={() => setDialog("invite")}>
               <UserPlus className="h-4 w-4" aria-hidden="true" /> Invita persone

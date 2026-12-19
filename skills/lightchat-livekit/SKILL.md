@@ -19,7 +19,10 @@ description: >
 - Audio: `AudioTrackOptions { dtx: true, noise_suppression: false }` (we do our own DFN3).
 - Video (screen share): `VideoTrackOptions { simulcast: true, hardware_accel: true }`.
 - Always set `track.set_simulcast_layers` based on available bandwidth.
-- For 4K screen share: set `max_fps: 60`, `max_resolution: (3840, 2160)`.
+- Current client capture is capped at 1920 px on the long edge / 1080p and offers 15/30/60 FPS ceilings; 60 FPS is not guaranteed by the source, encoder, or network.
+- Do not describe 4K capture as supported until the client capture limit and hardware/network tests are updated.
+
+The current remote UI preview is separate from the published LiveKit track: JPEG, max 1280 px wide, throttled to 5 FPS.
 
 ## Simulcast layers (screen share)
 - Layer 0: 480p/15fps (small tile, >6 viewers)

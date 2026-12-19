@@ -1,6 +1,8 @@
 export type Mode = "ultra" | "quality";
+export type Theme = "dark" | "light";
 export type Status = "online" | "idle" | "dnd" | "invisible";
 export type ChannelKind = "text" | "voice";
+export type ShareFps = "15" | "30" | "60";
 
 export interface User {
   id: string;
@@ -140,9 +142,9 @@ export interface WireVoicePeer {
   volume: number;
 }
 
-export type NoiseLevel = "auto" | "off" | "rnnoise" | "dfn3";
-
 export interface Settings {
+  theme: Theme;
+  accentColor: string;
   serverUrl: string;
   apiUrl: string;
   accessCode: string;
@@ -150,14 +152,9 @@ export interface Settings {
   outputDevice: string;
   inputVolume: number;
   outputVolume: number;
-  noise: NoiseLevel;
   pushToTalk: boolean;
   pttKey: string;
-  camera: string;
-  cameraPreview: boolean;
-  shareFps: "15" | "30";
-  systemAudio: boolean;
-  autoUltra: boolean;
+  shareFps: ShareFps;
   toasts: boolean;
   sounds: boolean;
   mentionsOnly: boolean;
@@ -186,4 +183,4 @@ export type DialogName =
   | "settings"
   | "share";
 
-export type SettingsTab = "connection" | "audio" | "video" | "mode" | "notifications";
+export type SettingsTab = "general" | "appearance" | "connection" | "audio" | "video" | "mode" | "notifications";

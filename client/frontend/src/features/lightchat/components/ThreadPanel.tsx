@@ -36,12 +36,15 @@ export function ThreadPanel() {
   if (!root) return null;
   return (
     <aside
-      className="lc-channel-in relative z-10 flex w-[320px] shrink-0 flex-col border-l border-glass bg-panel"
+      className="lc-thread-panel lc-channel-in relative z-10 flex shrink-0 flex-col border-l border-glass bg-panel"
       aria-label="Thread"
       onAnimationEnd={(e) => e.currentTarget.classList.remove("lc-channel-in")}
     >
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-glass px-4">
-        <h2 className="text-base font-semibold">Thread</h2>
+        <div>
+          <span className="lc-audio-eyebrow">A MARGINE</span>
+          <h2 className="text-base font-semibold">Discussione</h2>
+        </div>
         <IconButton label="Chiudi thread" onClick={() => setThreadId(null)}>
           <X className="h-4 w-4" />
         </IconButton>
@@ -55,7 +58,7 @@ export function ThreadPanel() {
         </div>
         {root.thread.length === 0 ? (
           <p className="px-4 py-6 text-center text-muted-foreground">
-            Nessuna risposta. Inizia tu la discussione, separata dal canale.
+            Ancora nessuna risposta. Aggiungi un pensiero per proseguire qui.
           </p>
         ) : (
           root.thread.map((t) => <ThreadMessage key={t.id} item={t} />)

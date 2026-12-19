@@ -1,6 +1,6 @@
 # LightChat — Report backend Rust/Tauri
 
-Data: 2026-12-19. Branch: `feat/missing-features` (modifiche non committate, conservate).
+Data: 2026-12-19. Branch attuale: `main`, allineato a `origin/main` (`e8fabf1`).
 
 ## Sintesi
 
@@ -11,7 +11,9 @@ e **ricezione delle condivisioni remote** con eventi Tauri nel formato atteso da
 `ScreenSharePanel.tsx`. Nessun file in `client/frontend/**`, `server/**` o
 `shared/proto/**` è stato modificato in questa sessione (le modifiche frontend
 già presenti nel working tree sono di un'altra persona/AI e sono state lasciate
-intatte). Nessuna modifica a Docker, `livekit.yaml` o al JWT esistente.
+intatte durante la fase backend iniziale). Le modifiche successive ai due
+checkout e la schermata di avvio sono riportate nell'aggiornamento finale.
+Nessuna modifica a Docker, `livekit.yaml` o al JWT esistente.
 
 ## Aggiornamento beta — correzioni P0/P1/P2 (2026-12-19)
 
@@ -566,9 +568,10 @@ persistente, poi rimosso; non ha toccato il database locale esistente.
   conserva fino a 100.000 messaggi per canale. Backup PostgreSQL, restore,
   autenticazione per account, rate limiting, gestione inviti con scadenza e
   prova di carico restano attività operative/prodotto.
-- Il packaging NSIS è configurato in `tauri.conf.json`; risultato del bundle,
-  nome finale `LightChat-Setup.exe` e verifica del contenuto frontend vengono
-  registrati qui dopo il completamento della build.
+- Il packaging NSIS è configurato in `tauri.conf.json`; il bundle esistente è
+  `releases/LightChat_0.1.0_x64-setup.exe`. È stato inoltre compilato un
+  installer Inno Setup con il frontend incorporato nell'eseguibile: i dettagli
+  sono nell'aggiornamento finale.
 
 ### File aggiunti/modificati per l'estensione online
 
@@ -580,4 +583,33 @@ persistente, poi rimosso; non ha toccato il database locale esistente.
 - UI/contratti aggiornati in `client/frontend/src/features/lightchat/{store.tsx,types.ts,logic.ts,data.ts}`,
   `components/{Dialogs.tsx,ChatArea.tsx}` e `tests/logic.test.mjs`.
 - Nessuna modifica a `server/docker-compose.yml`, `server/livekit.yaml` o
-  `shared/proto/`; nessun commit/push eseguito.
+  `shared/proto/` durante l'estensione online originale.
+
+## Integrazione dei checkout Desktop/Documenti e verifiche finali (2026-12-19)
+
+- La branch `feat/missing-features` (`eb708ca`) con backend online, API
+  PostgreSQL, frontend completo e packaging NSIS era già stata integrata e
+  pubblicata su `origin/main` (`501037a`, poi `e8fabf1`). Il checkout Desktop è
+  stato aggiornato in fast-forward; il suo backend locale precedente è stato
+  conservato nello stash Git `stash@{0}` mentre veniva mantenuta la versione
+  online più completa.
+- Aggiunta una schermata di avvio con illustrazione SVG, barra animata e
+  dissolvenza dopo l'avvio della chat; resta visibile durante il caricamento.
+  La schermata rispetta `prefers-reduced-motion`.
+- Script Inno Setup: `installer/LightChat.iss`. Installer Windows:
+  `releases/LightChat-Setup.exe` (x64, comprende `lightchat.exe` e il bootstrapper
+  Microsoft WebView2). WebView2 può scaricare il runtime durante l'installazione
+  se non è già presente; l'installer non è firmato digitalmente.
+- Eseguito il build `cargo build --release --locked --features tauri/custom-protocol`;
+  eseguibile risultante: `client/src-tauri/target/release/lightchat.exe`.
+- Verifiche sulla versione integrata: `npm ci` (211 pacchetti, 0 vulnerabilità),
+  `npm run check`, `npm test` (9 test), `npm run build`, `cargo check --locked`,
+  `cargo test --locked` (95 test fra libreria/binario), API
+  `cargo test --locked` (16 test) e compilazione Inno Setup 6.7.3: tutte
+  completate con successo. Rimangono warning Rust `dead_code` e warning npm
+  sull'install script di esbuild e su dipendenze deprecate.
+- Prova browser con Tauri simulato: immagine caricata e schermata visibile
+  mentre `chat_open` resta in attesa; schermata rimossa quando la connessione
+  risulta pronta. Non è una prova con due client reali. Voce, screen share e
+  recupero online fra due PC restano da verificare con credenziali/host e due
+  dispositivi reali, come precisato nella sezione precedente.

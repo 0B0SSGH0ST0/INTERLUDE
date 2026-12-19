@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { Ambient } from "./components/Ambient";
@@ -37,10 +38,32 @@ function Shell() {
   );
 }
 
+function StartupSplashGate() {
+  const { loading } = useLightChat();
+  const [minimumDisplayElapsed, setMinimumDisplayElapsed] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinimumDisplayElapsed(true), 500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (loading || !minimumDisplayElapsed) return;
+    const splash = document.getElementById("startup-splash");
+    if (!splash) return;
+    splash.dataset.closing = "true";
+    const timer = window.setTimeout(() => splash.remove(), 300);
+    return () => window.clearTimeout(timer);
+  }, [loading, minimumDisplayElapsed]);
+
+  return null;
+}
+
 export function LightChatApp() {
   return (
     <LightChatProvider>
       <TooltipProvider delayDuration={300}>
+        <StartupSplashGate />
         <Shell />
       </TooltipProvider>
     </LightChatProvider>

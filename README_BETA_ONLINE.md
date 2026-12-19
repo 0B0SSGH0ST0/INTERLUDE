@@ -162,6 +162,34 @@ il bootstrapper WebView2, che può scaricare il runtime se non è già presente.
 Condividere con l'amico l'installer e il codice di accesso tramite un canale
 privato; non inviare API secret LiveKit o credenziali PostgreSQL.
 
+### Installer Inno Setup pubblicato nella cartella `releases`
+
+In alternativa al bundle NSIS, il repository include `installer/LightChat.iss`.
+Dopo aver installato Inno Setup 6 sul PC di build, eseguire dalla root del
+repository in PowerShell:
+
+```powershell
+$root = (Get-Location).Path
+Set-Location "$root\client\frontend"
+npm ci
+npm run build
+Set-Location "$root\client\src-tauri"
+cargo build --release --locked --features tauri/custom-protocol
+Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
+  -OutFile ".\target\release\MicrosoftEdgeWebView2Setup.exe"
+Set-Location $root
+$iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+if (-not $iscc) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
+& $iscc ".\installer\LightChat.iss"
+if ($LASTEXITCODE -ne 0) { throw "Compilazione Inno Setup non riuscita" }
+Copy-Item ".\client\src-tauri\target\release\bundle\inno\LightChat-Setup.exe" `
+  ".\releases\LightChat-Setup.exe" -Force
+```
+
+Il pacchetto contiene `lightchat.exe` (frontend Tauri incorporato) e il
+bootstrapper WebView2 firmato Microsoft. L'installer non è firmato dal progetto:
+Windows SmartScreen potrebbe mostrare un avviso al primo download.
+
 ## 6. Prima chiamata e invito
 
 1. Entrambi installano LightChat, impostano API URL e codice condiviso.

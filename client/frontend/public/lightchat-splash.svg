@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 500" fill="none">
+  <defs>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="matrix(0 210 -260 0 360 245)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5865F2" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#5865F2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="core" x1="258" x2="464" y1="146" y2="355" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#818CF8"/>
+      <stop offset="1" stop-color="#5865F2"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="127" x2="246" y1="172" y2="266" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#AAB1FF" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#5865F2" stop-opacity=".08"/>
+    </linearGradient>
+    <filter id="blur" width="1.5" height="1.5" x="-.25" y="-.25" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="shadow" width="1.5" height="1.5" x="-.25" y="-.25" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" flood-color="#080A20" flood-opacity=".5" stdDeviation="16"/>
+    </filter>
+  </defs>
+  <ellipse cx="360" cy="250" fill="url(#halo)" rx="300" ry="220"/>
+  <ellipse cx="360" cy="250" fill="#5865F2" fill-opacity=".26" filter="url(#blur)" rx="132" ry="112"/>
+  <path d="M170 238c41-76 116-121 190-121 75 0 140 39 184 105" stroke="#929AFF" stroke-dasharray="3 12" stroke-linecap="round" stroke-opacity=".48" stroke-width="2"/>
+  <path d="M176 266c37 69 105 112 183 112 78 0 145-38 187-103" stroke="#8D96FF" stroke-dasharray="3 12" stroke-linecap="round" stroke-opacity=".36" stroke-width="2"/>
+  <circle cx="174" cy="251" r="5" fill="#AAB1FF"/>
+  <circle cx="546" cy="222" r="4" fill="#8DD6FF"/>
+  <circle cx="538" cy="286" r="3" fill="#C5A5FF"/>
+  <g filter="url(#shadow)">
+    <rect width="126" height="92" x="104" y="166" fill="url(#bubble)" stroke="#AAB1FF" stroke-opacity=".38" rx="28"/>
+    <path d="m148 258-8 20 25-15" fill="#4B52BD" stroke="#AAB1FF" stroke-opacity=".35" stroke-linejoin="round"/>
+    <circle cx="145" cy="212" r="6" fill="#B8BEFF"/>
+    <circle cx="167" cy="212" r="6" fill="#B8BEFF" fill-opacity=".72"/>
+    <circle cx="189" cy="212" r="6" fill="#B8BEFF" fill-opacity=".48"/>
+  </g>
+  <g filter="url(#shadow)">
+    <rect width="126" height="92" x="490" y="250" fill="#24264B" fill-opacity=".86" stroke="#8DD6FF" stroke-opacity=".35" rx="28"/>
+    <path d="m544 342 5 20 22-20" fill="#24264B" stroke="#8DD6FF" stroke-opacity=".35" stroke-linejoin="round"/>
+    <path d="M526 296v14m12-24v34m12-25v17m12-32v47m12-34v21" stroke="#8DD6FF" stroke-linecap="round" stroke-width="4"/>
+  </g>
+  <g filter="url(#shadow)">
+    <circle cx="360" cy="247" r="108" fill="#12152D" fill-opacity=".92" stroke="#AAB1FF" stroke-opacity=".36" stroke-width="2"/>
+    <circle cx="360" cy="247" r="89" fill="url(#core)"/>
+    <path d="M360 193c-31 0-56 22-56 49 0 15 8 28 20 37l-7 25 27-14c5 1 11 2 16 2 31 0 56-22 56-50s-25-49-56-49Z" fill="#fff" fill-opacity=".96"/>
+    <circle cx="341" cy="242" r="4.5" fill="#5865F2"/>
+    <circle cx="360" cy="242" r="4.5" fill="#5865F2"/>
+    <circle cx="379" cy="242" r="4.5" fill="#5865F2"/>
+  </g>
+  <circle cx="360" cy="247" r="123" stroke="#9EA5FF" stroke-opacity=".14"/>
+  <circle cx="360" cy="247" r="137" stroke="#9EA5FF" stroke-opacity=".08"/>
+</svg>

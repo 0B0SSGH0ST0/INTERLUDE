@@ -250,6 +250,13 @@ async fn publish_sync_requests(room: &Room, identity: &str, name: &str) -> Resul
     .await
 }
 
+/// In modalità cloud i pacchetti LiveKit di chat sono ignorati (l'API è
+/// autorevole per messaggi/reazioni/thread), tranne `Typing`: non è
+/// persistibile e deve continuare a viaggiare in tempo reale su LiveKit.
+fn accept_livekit_chat_event(cloud_enabled: bool, event: &ChatEvent) -> bool {
+    !cloud_enabled || matches!(event, ChatEvent::Typing { .. })
+}
+
 /// Applica un evento ricevuto allo stato locale.
 ///
 /// Ritorna un evento da pubblicare in risposta (usato da `SyncRequest`).
@@ -400,9 +407,6 @@ impl ChatConnection {
                     RoomEvent::DataReceived { payload, topic, .. }
                         if topic.as_deref() == Some(CHAT_TOPIC) =>
                     {
-                        if loop_state.lock().await.cloud_enabled {
-                            continue;
-                        }
                         if payload.len() > MAX_PACKET_BYTES {
                             continue;
                         }
@@ -416,6 +420,10 @@ impl ChatConnection {
                             || envelope.name.chars().count() > 128
                             || envelope.from == loop_identity
                         {
+                            continue;
+                        }
+                        let cloud_enabled = loop_state.lock().await.cloud_enabled;
+                        if !accept_livekit_chat_event(cloud_enabled, &envelope.event) {
                             continue;
                         }
                         let response = {
@@ -1021,6 +1029,22 @@ mod tests {
         assert_eq!(state.messages.len(), 1);
         apply_incoming(&mut state, "alice", "me", event);
         assert_eq!(state.revision, 1);
+    }
+
+    #[test]
+    fn cloud_mode_still_accepts_typing_over_livekit() {
+        let typing = ChatEvent::Typing { active: true };
+        let message = ChatEvent::Message {
+            message: message("m1", 1),
+        };
+        assert!(accept_livekit_chat_event(true, &typing));
+        assert!(!accept_livekit_chat_event(true, &message));
+        assert!(accept_livekit_chat_event(false, &message));
+
+        let mut state = sample_state();
+        state.cloud_enabled = true;
+        apply_incoming(&mut state, "bob", "me", typing);
+        assert!(state.typing.contains_key("bob"));
     }
 
     #[test]

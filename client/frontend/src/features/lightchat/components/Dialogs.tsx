@@ -455,7 +455,7 @@ function SettingsBody() {
             onChange={(event) => setServerUrlDraft(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Lascia vuoto per il server locale. Per un altro server inserisci un indirizzo ws:// o wss:// completo.
+            Con l'archivio online attivo, l'API fornisce l'indirizzo LiveKit. Per la connessione diretta inserisci l'indirizzo ws:// o wss:// del server. Lascia vuoto per il server sul tuo PC.
           </p>
           {normalizedServerUrl === null && <p role="alert" className="text-sm text-destructive">Indirizzo non valido.</p>}
           {voiceChannelId && <p className="text-xs text-muted-foreground">Esci dalla chiamata vocale prima di cambiare server.</p>}

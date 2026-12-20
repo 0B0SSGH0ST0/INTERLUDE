@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { Ambient } from "./components/Ambient";
+import { AppContextMenu } from "./components/AppContextMenu";
 import { Avatar } from "./components/ui";
 import { BottomBar } from "./components/BottomBar";
 import { ChannelColumn } from "./components/ChannelColumn";
@@ -93,11 +94,22 @@ function TopBar() {
 }
 
 function Shell() {
-  const { mode, serverPage } = useLightChat();
+  const { mode, serverPage, desktopAvailable, settings, openSettings } = useLightChat();
+  const localConnection = !settings.serverUrl.trim() && !settings.apiUrl.trim();
   return (
     <div className="h-dvh min-w-0 overflow-hidden">
       <div className="lc-backdrop flex h-full min-w-0 flex-col overflow-hidden">
         <TopBar />
+        {(!desktopAvailable || localConnection) && (
+          <div className="flex shrink-0 items-center gap-3 border-b border-border bg-surface px-4 py-2 text-xs text-muted-foreground" role="status">
+            <p className="min-w-0 flex-1">
+              {desktopAvailable
+                ? "Modalità locale. Per chiamare amici su altri PC, configura il server condiviso."
+                : "Anteprima nel browser. Per usare il microfono, apri LightChat su Windows."}
+            </p>
+            {desktopAvailable && <button type="button" className="shrink-0 font-semibold text-primary underline" onClick={() => openSettings("connection")}>Configura server</button>}
+          </div>
+        )}
         <div className="lc-workspace">
           <ChannelColumn />
           <main className="lc-stage relative flex min-w-0 flex-1">
@@ -113,6 +125,7 @@ function Shell() {
       </div>
       <Toasts />
       <Dialogs />
+      <AppContextMenu />
     </div>
   );
 }

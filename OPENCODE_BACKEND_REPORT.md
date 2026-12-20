@@ -657,5 +657,92 @@ Rust usa intervalli frazionari per 60 frame/s e imposta
   presente non include il redesign e va ricostruito prima di distribuirlo.
 - Le prove con condivisione reale e misura FPS/CPU/RAM su Windows, invio a un
   secondo PC e ricezione della traccia non sono state eseguite in questo ambiente.
+
+## Audit completo — 2026-12-20
+
+Controllo di tutto il codice (client Rust, API, contratti UI, compose/Docker,
+packaging) con verifica di compilazione/test di entrambi i crate Rust. Nessun
+contratto UI↔backend rotto: nessun `invoke` della UI senza handler registrato
+(`screen_share_status` e `chat_history` sono registrati ma non invocati dalla UI
+attuale: innocui).
+
+### Bug corretto in questo audit (backend)
+
+- **Typing perduto in modalità cloud**: con archivio online i pacchetti LiveKit
+  di chat venivano ignorati del tutto (l'API è autorevole per
+  messaggi/reazioni/thread via poll snapshot), ma anche `Typing` — che non è
+  persistibile — veniva scartato. Ora `accept_livekit_chat_event` accetta
+  `ChatEvent::Typing` anche in cloud; messaggi/reazioni/thread restano
+  ignorati su LiveKit e arrivano dall'API. Test:
+  `cloud_mode_still_accepts_typing_over_livekit`.
+  File: `client/src-tauri/src/chat.rs`.
+- Verificato che il limite share a 60 FPS della UI era già supportato dal
+  backend committato (`MAX_FPS = 60`, `normalize_fps`); aggiunto il test
+  `share_fps_clamps_to_supported_range` a presidio del contratto.
+  File: `client/src-tauri/src/video/mod.rs` (solo test).
+
+### Verifiche eseguite in questo audit
+
+| Comando | Esito |
+|---|---|
+| `npm run check` (frontend, sola lettura) | ✅ |
+| `npm test` (frontend) | ✅ 12/12 |
+| `cargo test --locked` client | ✅ lib + bin, inclusi i due nuovi test |
+| `server/api`: `cargo test --locked` | ✅ 16/16 |
+| `cargo build --release --locked --features tauri/custom-protocol` | ✅ exit 0 in 4m22s — eseguibile aggiornato `C:\lctarget\release\lightchat.exe` (include il fix typing; l'installer in `releases/` va comunque rigenerato con il frontend corrente) |
+
+Docker Desktop non era in esecuzione durante l'audit (`docker compose ps`
+fallisce la connessione al daemon), quindi nessuna prova runtime con server.
+
+### Errori/limiti rimasti (in ordine di impatto per un uso reale a due)
+
+1. **Identità non persistita (UI)**: `identity` è generata a ogni avvio
+   (`store.tsx`, `useState(() => "lc-" + uid())`, nessun salvataggio in
+   localStorage). Conseguenza: dopo un riavvio le proprie reazioni passate
+   compaiono come di un altro utente e il toggle reazione riparte da zero.
+   Fix lato UI (non toccato qui: altra AI attiva sul frontend): persistere
+   l'identità in localStorage.
+2. **Nessun account**: in cloud esiste un unico codice condiviso (≥32 caratteri)
+   che dà accesso a tutto il workspace e permette di chiedere token per
+   qualsiasi identità/room. Adatto a due amici che si fidano, non a un
+   servizio pubblico. Chiavi LiveKit/Postgres restano correttamene solo server.
+3. **Compose locale non basta per l'online**: `server/docker-compose.yml`
+   avvia solo LiveKit+Redis+Postgres (nessun servizio API, password Postgres
+   di default, porte 5432/6379 pubblicate). Per Internet seguire
+   `README_BETA_ONLINE.md` (API in container separato, Postgres su rete
+   privata, Caddy HTTPS, LiveKit Cloud o VPS). Il `Dockerfile` API va
+   costruito **dalla root del repo** (`docker build -f server/api/Dockerfile .`),
+   come documentato; con contesto `server/api` fallisce per il path del
+   protocollo condiviso.
+4. **Modalità LAN semplice (gratis, stesso WiFi)**: sul PC host
+   `docker compose up -d` (Docker Desktop avviato) + firewall aperto su
+   TCP 7880/7881 e UDP 50000–50100; entrambi i client con
+   `serverUrl=ws://IP-LAN-HOST:7880` e campi archivio online vuoti (modalità
+   locale, token di sviluppo incorporati). Il PC host deve restare acceso;
+   la storia non è durevole come in cloud (solo peer online + cache locale).
+   `use_external_ip: false` in `livekit.yaml` va bene in LAN, non dietro NAT
+   Internet senza ripensare rete/TURN.
+5. **Funzioni assenti come prodotto** (non bug): modifica/eliminazione
+   messaggi, allegati/file, messaggi diretti, ruoli/permessi/moderazione,
+   videocamera (solo screen share; anteprime remote JPEG ~5 FPS, non video
+   nativo), audio di sistema nella share, stato/profilo condivisi oltre al
+   nome, notifiche di sistema, deep-link `lightchat://` registrato nel SO
+   (l'invito si incolla a mano), aggiornamenti automatici (installer non
+   firmato: possibile avviso SmartScreen).
+6. **Release da rigenerare**: `releases/LightChat-Setup.exe` (19/12) non
+   include le modifiche frontend non ancora committate nel working tree né il
+   fix typing di questo audit: ricostruire installer/exe prima di mandarlo
+   all'amico.
+
+### Hosting consigliato per due persone
+
+- **Stessa casa/rete**: percorso LAN al punto 4 (zero costi, PC sempre acceso).
+- **PC in case diverse**: percorso `README_BETA_ONLINE.md` — VPS Linux +
+  dominio + Caddy HTTPS davanti all'API, Postgres in rete privata, LiveKit
+  Cloud (verificare quote/costi prima di attivare) oppure LiveKit
+  self-hosted sul VPS con porte UDP/media e `wss://` configurati
+  consapevolmente. In entrambi i client: Impostazioni → Connessione →
+  API URL `https://<dominio>` + stesso codice di accesso ≥32 caratteri,
+  `serverUrl` vuoto in modalità online.
   Il profilo resta a 30 FPS per default; la scelta 60 FPS può aumentare CPU e
   banda e non è stata profilata rispetto al budget.

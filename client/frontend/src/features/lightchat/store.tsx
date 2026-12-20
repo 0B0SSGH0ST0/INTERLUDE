@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { INITIAL_SETTINGS, ME } from "./data";
-import { accentForeground, formatTime, nextAudioState, normalizeAccentColor, normalizeShareFps, normalizeTheme, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
+import { accentForeground, describeVoiceError, formatTime, nextAudioState, normalizeAccentColor, normalizeShareFps, normalizeTheme, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
 import type {
   AudioDeviceInfo,
   Channel,
@@ -216,6 +216,8 @@ function useLightChatState() {
   const [cloudConnected, setCloudConnected] = useState(false);
   const [invites, setInvites] = useState<WireInvite[]>([]);
   const [voiceChannelId, setVoiceChannelId] = useState<string | null>(null);
+  const [voiceConnectingId, setVoiceConnectingId] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<{ channelId: string; message: string; details: string } | null>(null);
   const [voicePeers, setVoicePeers] = useState<VoicePeer[]>([]);
   const [devices, setDevices] = useState<AudioDeviceInfo[]>([]);
   const [inputLevel, setInputLevel] = useState(0);
@@ -675,6 +677,7 @@ function useLightChatState() {
 
   const leaveVoice = () => {
     if (voiceBusy.current) return;
+    setVoiceError(null);
     voiceBusy.current = true;
     void (async () => {
       try {
@@ -699,8 +702,15 @@ function useLightChatState() {
     if (voiceBusy.current || id === voiceChannelId) return;
     const voice = serversRef.current.flatMap((s) => s.channels).find((c) => c.id === id && c.kind === "voice");
     if (!voice) return;
+    if (!desktop()) {
+      setVoiceError({ channelId: id, message: describeVoiceError("desktop", false), details: "" });
+      return;
+    }
     voiceBusy.current = true;
+    setVoiceConnectingId(id);
+    setVoiceError(null);
     void (async () => {
+      let joined = false;
       try {
         if (voiceChannelId) {
           await invoke("leave_room");
@@ -717,14 +727,22 @@ function useLightChatState() {
           apiUrl: settingsRef.current.apiUrl,
           accessCode: settingsRef.current.accessCode,
         });
-        setVoiceChannelId(id);
+        joined = true;
         await invoke("set_muted", { muted: audio.muted });
         await invoke("set_deafened", { deafened: audio.deafened });
+        setVoiceChannelId(id);
         toast("Voce connessa", "Microfono e ascolto attivi secondo i controlli.", "success");
       } catch (e) {
-        toast("Connessione voce fallita", errorText(e), "error");
+        if (joined) {
+          try { await invoke("leave_room"); } catch { /* La sessione potrebbe essere già chiusa. */ }
+          setVoiceChannelId(null);
+        }
+        const details = errorText(e);
+        const configured = Boolean(settingsRef.current.serverUrl.trim() || settingsRef.current.apiUrl.trim());
+        setVoiceError({ channelId: id, message: describeVoiceError(details, configured), details });
       } finally {
         voiceBusy.current = false;
+        setVoiceConnectingId(null);
       }
     })();
   };
@@ -1164,6 +1182,9 @@ function useLightChatState() {
     cloudConnected,
     invites,
     voiceChannelId,
+    voiceConnectingId,
+    voiceError,
+    desktopAvailable: Boolean(desktop()),
     voiceMembers: voiceChannelId
       ? { [voiceChannelId]: voicePeers.length ? voicePeers.map((p) => (p.local ? ME : "voice:" + p.identity)) : [ME] }
       : {},

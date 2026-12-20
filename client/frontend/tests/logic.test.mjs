@@ -9,6 +9,14 @@ const javascript = ts.transpileModule(source, {
 }).outputText;
 const logic = await import(`data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`);
 
+test("voice errors explain desktop, audio and server failures", () => {
+  assert.match(logic.describeVoiceError("desktop", false), /Windows/);
+  assert.match(logic.describeVoiceError("CPAL: input device unavailable", false), /microfono/);
+  assert.match(logic.describeVoiceError("errore audio: nessun dispositivo di input audio disponibile", true), /microfono/);
+  assert.match(logic.describeVoiceError("connection timeout", false), /server sul tuo PC/);
+  assert.match(logic.describeVoiceError("connection timeout", true), /connessione al server/);
+});
+
 test("reaction toggles one user without removing other users", () => {
   const first = logic.toggleReaction([], "👍", "a");
   const second = logic.toggleReaction(first, "👍", "b");

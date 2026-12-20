@@ -1,5 +1,17 @@
 import type { Message, Mode, Reaction, ShareFps, Theme } from "./types";
 
+/** Describes a voice connection failure in terms of the next action available to the user. */
+export function describeVoiceError(details: string, configured: boolean): string {
+  if (details === "desktop") return "Apri LightChat installato su Windows per usare il microfono.";
+  if (/microfon|microphone|cpal|audio device|input device|output device|dispositivo di (input|output) audio|configurazione audio|stream audio|wasapi/i.test(details)) {
+    return "Controlla che microfono e uscita audio siano disponibili, poi riprova.";
+  }
+  if (!configured) {
+    return "LightChat cerca un server sul tuo PC. Per chiamare gli amici configura il server condiviso nelle impostazioni.";
+  }
+  return "Impossibile entrare nel vocale. Controlla la connessione al server e riprova.";
+}
+
 /** Adds the user's reaction, or removes it when they already reacted with that emoji. */
 export function toggleReaction(reactions: Reaction[], emoji: string, userId: string): Reaction[] {
   const existing = reactions.find((r) => r.emoji === emoji);

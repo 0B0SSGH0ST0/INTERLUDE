@@ -610,6 +610,15 @@ mod tests {
     }
 
     #[test]
+    fn share_fps_clamps_to_supported_range() {
+        assert_eq!(normalize_fps(0), MIN_FPS);
+        assert_eq!(normalize_fps(15), 15);
+        assert_eq!(normalize_fps(30), 30);
+        assert_eq!(normalize_fps(60), 60);
+        assert_eq!(normalize_fps(120), MAX_FPS);
+    }
+
+    #[test]
     fn scale_to_limits_respects_height_and_width() {
         assert_eq!(scale_to_limits(3840, 2160, 1080, 1920), (1920, 1080));
         assert_eq!(scale_to_limits(3840, 2160, 720, 1920), (1280, 720));

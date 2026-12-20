@@ -37,6 +37,7 @@ function TextChannel({ channel }: { channel: Channel }) {
     <li>
       <button
         type="button"
+        data-lightchat-channel={channel.id}
         onClick={() => selectChannel(channel.id)}
         aria-current={active ? "page" : undefined}
         className={cn(
@@ -122,14 +123,19 @@ function VoiceMember({ userId }: { userId: string }) {
 }
 
 function VoiceChannel({ channel }: { channel: Channel }) {
-  const { voiceChannelId, voiceMembers, selectChannel } = useLightChat();
+  const { voiceChannelId, voiceConnectingId, voiceError, voiceMembers, selectChannel, openSettings, desktopAvailable } = useLightChat();
   const joined = channel.id === voiceChannelId;
+  const connecting = channel.id === voiceConnectingId;
+  const failure = voiceError?.channelId === channel.id ? voiceError : null;
   const members = voiceMembers[channel.id] ?? [];
   return (
     <li>
       <button
         type="button"
+        data-lightchat-channel={channel.id}
         onClick={() => selectChannel(channel.id)}
+        disabled={Boolean(voiceConnectingId)}
+        aria-busy={connecting}
         aria-pressed={joined}
         aria-label={`Canale vocale ${channel.name}, ${members.length} partecipanti${joined ? ", sei connesso" : ". Entra"}`}
         className={cn(
@@ -141,8 +147,19 @@ function VoiceChannel({ channel }: { channel: Channel }) {
       >
         <Mic className={cn("h-4 w-4 shrink-0", joined && "text-online")} aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-        {members.length === 0 && <span className="lc-empty-presence">libera</span>}
+        {connecting ? <span className="lc-empty-presence">attendi…</span> : members.length === 0 && <span className="lc-empty-presence">libera</span>}
       </button>
+      {failure && (
+        <div role="alert" className="mx-1 my-2 rounded-xl border border-border bg-surface p-3 text-xs text-foreground">
+          <p className="font-semibold">Voce non connessa</p>
+          <p className="mt-1 text-muted-foreground">{failure.message}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {desktopAvailable && <button type="button" className="font-medium text-primary underline" onClick={() => selectChannel(channel.id)}>Riprova</button>}
+            <button type="button" className="font-medium text-primary underline" onClick={() => openSettings("connection")}>Connessione</button>
+          </div>
+          {failure.details && <details className="mt-2 text-muted-foreground"><summary>Dettagli</summary><p className="mt-1 break-words">{failure.details}</p></details>}
+        </div>
+      )}
       {members.length > 0 && (
         <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-surface">
           {members.map((id) => (

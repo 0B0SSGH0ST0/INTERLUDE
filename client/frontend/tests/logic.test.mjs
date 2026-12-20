@@ -85,9 +85,9 @@ test("theme and accent settings safely normalize persisted values", () => {
   assert.equal(logic.normalizeTheme("light"), "light");
   assert.equal(logic.normalizeTheme("unknown"), "dark");
   assert.equal(logic.normalizeAccentColor("#c46a52"), "#c46a52");
-  assert.equal(logic.normalizeAccentColor("red"), "#d7ed78");
-  assert.equal(logic.accentForeground("#ffffff"), "#252916");
-  assert.equal(logic.accentForeground("#000000"), "#f6fbf9");
+  assert.equal(logic.normalizeAccentColor("red"), "#B7A1F3");
+  assert.equal(logic.accentForeground("#ffffff"), "#09090D");
+  assert.equal(logic.accentForeground("#000000"), "#F8F7FC");
 });
 
 test("search includes thread replies and ignores case", () => {

@@ -86,100 +86,102 @@
 }
 
 :root {
-  /* Warm ink, paper and citron give LightChat its own visual language. */
   color-scheme: dark;
   --radius: 0.65rem;
-  --user-accent: #b58aff;
-  --user-accent-foreground: #1c1028;
-  --background: #12130f;
-  --foreground: #f2f0e9;
-  --card: #1b1d17;
-  --card-foreground: #f2f0e9;
-  --popover: #23251e;
-  --popover-foreground: #f2f0e9;
+  --gradient-primary: linear-gradient(135deg, #8060C8 0%, #B7A1F3 50%, #F8F7FC 100%);
+  --gradient-secondary: linear-gradient(90deg, #9275DE 0%, #B7A1F3 55%, #E6DFFA 100%);
+  --user-accent: #B7A1F3;
+  --user-accent-foreground: #09090D;
+  --background: #000000;
+  --foreground: #F8F7FC;
+  --card: #09090D;
+  --card-foreground: #F8F7FC;
+  --popover: #101015;
+  --popover-foreground: #F8F7FC;
   --primary: var(--user-accent);
-  --primary-hover: color-mix(in srgb, var(--user-accent) 84%, black);
+  --primary-hover: #9275DE;
   --primary-foreground: var(--user-accent-foreground);
-  --secondary: #292b23;
-  --secondary-foreground: #eeece1;
-  --muted: #24261f;
-  --muted-foreground: #a0a296;
-  --accent: #34372a;
-  --accent-foreground: #f1f0e8;
-  --destructive: #e88168;
-  --destructive-foreground: #211512;
-  --border: rgba(230, 229, 198, 0.13);
-  --input: rgba(230, 229, 198, 0.22);
-  --ring: var(--user-accent);
+  --secondary: #101015;
+  --secondary-foreground: #F8F7FC;
+  --muted: #09090D;
+  --muted-foreground: #B8B3C5;
+  --accent: #101015;
+  --accent-foreground: #F8F7FC;
+  --destructive: #9275DE;
+  --destructive-foreground: #09090D;
+  --border: rgba(248, 247, 252, 0.1);
+  --input: rgba(248, 247, 252, 0.18);
+  --ring: #A78BFA;
   --chart-1: var(--user-accent);
-  --chart-2: #8ed3b2;
-  --chart-3: #edaa6c;
-  --chart-4: #e88168;
-  --chart-5: #a0a296;
-  --sidebar: #191a15;
-  --sidebar-foreground: #f2f0e9;
-  --sidebar-border: rgba(230, 229, 198, 0.13);
+  --chart-2: #A78BFA;
+  --chart-3: #8060C8;
+  --chart-4: #9275DE;
+  --chart-5: #E6DFFA;
+  --sidebar: #050508;
+  --sidebar-foreground: #F8F7FC;
+  --sidebar-border: rgba(248, 247, 252, 0.1);
   --sidebar-primary: var(--user-accent);
   --sidebar-primary-foreground: var(--user-accent-foreground);
-  --sidebar-accent: #292b23;
-  --sidebar-accent-foreground: #f2f0e9;
-  --sidebar-ring: var(--user-accent);
+  --sidebar-accent: #101015;
+  --sidebar-accent-foreground: #F8F7FC;
+  --sidebar-ring: #A78BFA;
 
-  --rail: #12130f;
-  --panel: #1b1d17;
-  --surface: #292b23;
-  --online: #d7ed78;
-  --idle: #edaa6c;
-  --accent-text: color-mix(in srgb, var(--user-accent) 55%, white);
-  --glass-border: rgba(230, 229, 198, 0.13);
+  --rail: #000000;
+  --panel: #09090D;
+  --surface: #101015;
+  --online: #B7A1F3;
+  --idle: #777181;
+  --accent-text: #E6DFFA;
+  --glow: #A78BFA;
+  --glass-border: rgba(248, 247, 252, 0.1);
 
-  --bubble-own: #363b23;
-  --bubble-other: #25271f;
-  --glass-bg: #1b1d17;
+  --bubble-own: color-mix(in srgb, #8060C8 16%, #101015);
+  --bubble-other: #101015;
+  --glass-bg: #09090D;
   --glass-blur: none;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f3f0e8;
-  --foreground: #282a21;
-  --card: #ffffff;
-  --card-foreground: #282a21;
-  --popover: #ffffff;
-  --popover-foreground: #282a21;
-  --primary-hover: color-mix(in srgb, var(--user-accent) 84%, black);
-  --secondary: #e8e5db;
-  --secondary-foreground: #3a3b31;
-  --muted: #ebe8de;
-  --muted-foreground: #707166;
-  --accent: #e7e9d8;
-  --accent-foreground: #303323;
-  --destructive: #b84d3e;
-  --destructive-foreground: #ffffff;
-  --border: rgba(52, 53, 38, 0.14);
-  --input: rgba(52, 53, 38, 0.22);
-  --sidebar: #ebe8de;
-  --sidebar-foreground: #282a21;
-  --sidebar-accent: #e1dfd4;
-  --sidebar-accent-foreground: #282a21;
-  --sidebar-border: rgba(52, 53, 38, 0.14);
-  --rail: #f3f0e8;
-  --panel: #ffffff;
-  --surface: #e5e2d8;
-  --online: #577521;
-  --idle: #a76b12;
-  --accent-text: color-mix(in srgb, var(--user-accent) 62%, black);
-  --glass-border: rgba(52, 53, 38, 0.15);
-  --bubble-own: #e4e9cf;
-  --bubble-other: #ebe8de;
+  --background: #F8F7FC;
+  --foreground: #09090D;
+  --card: #FFFFFF;
+  --card-foreground: #09090D;
+  --popover: #FFFFFF;
+  --popover-foreground: #09090D;
+  --secondary: #E6DFFA;
+  --secondary-foreground: #09090D;
+  --muted: #E6DFFA;
+  --muted-foreground: #777181;
+  --accent: #E6DFFA;
+  --accent-foreground: #09090D;
+  --destructive: #9275DE;
+  --destructive-foreground: #09090D;
+  --border: rgba(9, 9, 13, 0.12);
+  --input: rgba(9, 9, 13, 0.2);
+  --sidebar: #E6DFFA;
+  --sidebar-foreground: #09090D;
+  --sidebar-accent: #F8F7FC;
+  --sidebar-accent-foreground: #09090D;
+  --sidebar-border: rgba(9, 9, 13, 0.12);
+  --rail: #F8F7FC;
+  --panel: #FFFFFF;
+  --surface: #E6DFFA;
+  --online: #8060C8;
+  --idle: #777181;
+  --accent-text: #8060C8;
+  --glow: #A78BFA;
+  --glass-border: rgba(9, 9, 13, 0.12);
+  --bubble-own: #E6DFFA;
+  --bubble-other: #F8F7FC;
   --glass-bg: rgba(255, 255, 255, 0.94);
 }
 
 /* Quality mode: translucent surfaces with blur. */
 :root[data-mode="quality"] {
-  --bubble-own: rgba(54, 59, 35, 0.88);
-  --bubble-other: rgba(37, 39, 31, 0.86);
-  --glass-bg: rgba(27, 29, 23, 0.88);
+  --bubble-own: color-mix(in srgb, #8060C8 16%, rgba(16, 16, 21, 0.88));
+  --bubble-other: rgba(16, 16, 21, 0.86);
+  --glass-bg: rgba(9, 9, 13, 0.88);
   --glass-blur: blur(12px);
 }
 
@@ -226,9 +228,15 @@
 /* ---------- LightChat surfaces ---------- */
 @layer components {
   .lc-backdrop {
-    background:
-      radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--user-accent) 9%, transparent), transparent 36%),
-      linear-gradient(145deg, #12130f 0%, #171912 52%, #12130f 100%);
+    background-image:
+      radial-gradient(1px 1px at 27px 38px, rgba(248, 247, 252, 0.76) 98%, transparent),
+      radial-gradient(1px 1px at 119px 151px, rgba(183, 161, 243, 0.7) 98%, transparent),
+      radial-gradient(1.5px 1.5px at 175px 72px, rgba(248, 247, 252, 0.56) 98%, transparent),
+      radial-gradient(ellipse at 88% 0%, color-mix(in srgb, var(--glow) 7%, transparent), transparent 36%),
+      linear-gradient(145deg, #000000 0%, #050508 52%, #000000 100%);
+    background-size: 220px 190px, 320px 260px, 470px 390px, auto, auto;
+    background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+    animation: lc-space-drift 110s linear infinite;
   }
   .lc-glass {
     background: var(--glass-bg);
@@ -244,6 +252,14 @@
     background: var(--bubble-other);
     border: 1px solid var(--glass-border);
     backdrop-filter: var(--glass-blur);
+  }
+  .lc-primary-button {
+    background-image: var(--gradient-primary);
+    transition: background-image 150ms ease, box-shadow 150ms ease;
+  }
+  .lc-primary-button:hover:not(:disabled) {
+    background-image: var(--gradient-secondary);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 18%, transparent);
   }
 
   /* ---------- Animations: transform and opacity only ---------- */
@@ -799,14 +815,15 @@
   }
 
   :root[data-theme="light"] .lc-backdrop {
-    background: linear-gradient(145deg, #f7f5ef 0%, #f0eee6 55%, #e9e7dd 100%);
+    background: linear-gradient(145deg, #F8F7FC 0%, #E6DFFA 55%, #F8F7FC 100%);
+    animation: none;
   }
   :root[data-theme="light"] .lc-topbar {
     background: color-mix(in srgb, var(--background) 94%, transparent);
   }
   :root[data-theme="light"] .lc-brand-icon {
     border-color: color-mix(in srgb, var(--user-accent) 38%, transparent);
-    background: color-mix(in srgb, var(--user-accent) 16%, white);
+    background: color-mix(in srgb, var(--user-accent) 16%, #FFFFFF);
   }
   :root[data-theme="light"] .lc-space-select {
     background: var(--panel);
@@ -817,11 +834,11 @@
   }
   :root[data-theme="light"] .lc-space-badge,
   :root[data-theme="light"] .lc-menu-space-icon {
-    color: #ffffff;
+    color: #FFFFFF;
   }
   :root[data-theme="light"] .lc-sidebar {
-    background: linear-gradient(160deg, #ffffff, #eeece3);
-    box-shadow: 0 16px 48px rgba(52, 53, 38, 0.08);
+    background: linear-gradient(160deg, #FFFFFF, #F8F7FC);
+    box-shadow: 0 16px 48px rgba(9, 9, 13, 0.08);
   }
   :root[data-theme="light"] .lc-channel-row:hover {
     background: color-mix(in srgb, var(--user-accent) 8%, transparent);
@@ -831,7 +848,7 @@
   }
   :root[data-theme="light"] .lc-control-dock {
     background: var(--panel);
-    box-shadow: 0 12px 36px rgba(52, 53, 38, 0.1);
+    box-shadow: 0 12px 36px rgba(9, 9, 13, 0.1);
   }
   :root[data-theme="light"] .lc-mode-button:hover,
   :root[data-theme="light"] .lc-game-button:hover,
@@ -840,7 +857,7 @@
   }
   :root[data-theme="light"] .lc-stage {
     background: color-mix(in srgb, var(--panel) 86%, transparent);
-    box-shadow: 0 16px 48px rgba(52, 53, 38, 0.07);
+    box-shadow: 0 16px 48px rgba(9, 9, 13, 0.07);
   }
   :root[data-theme="light"] .lc-chat-header {
     background: color-mix(in srgb, var(--panel) 90%, transparent);
@@ -856,8 +873,8 @@
     background: radial-gradient(ellipse at 85% 2%, color-mix(in srgb, var(--user-accent) 9%, transparent), transparent 32%);
   }
   :root[data-theme="light"][data-mode="quality"] {
-    --bubble-own: rgba(228, 233, 207, 0.86);
-    --bubble-other: rgba(235, 232, 222, 0.86);
+    --bubble-own: rgba(230, 223, 250, 0.86);
+    --bubble-other: rgba(248, 247, 252, 0.86);
     --glass-bg: rgba(255, 255, 255, 0.86);
   }
 
@@ -1165,6 +1182,11 @@
   :root[data-paused="true"] .lc-skeleton::after {
     animation-play-state: paused;
   }
+}
+
+@keyframes lc-space-drift {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 220px 190px, -320px -260px, 470px -390px, 0 0, 0 0; }
 }
 
 @keyframes lc-msg-in {

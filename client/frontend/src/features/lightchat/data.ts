@@ -2,13 +2,13 @@ import type { Settings } from "./types";
 
 export const ME = "me";
 
-export const AVATAR_COLORS = ["#677d3c", "#b96c4b", "#597c76", "#bc8a45", "#88749f", "#54789a"];
+export const AVATAR_COLORS = ["#9275DE", "#A78BFA", "#B7A1F3", "#E6DFFA", "#F8F7FC", "#B8B3C5"];
 
 export const QUICK_EMOJI = ["👍", "❤️", "😂", "🔥", "🎮", "👀"];
 
 export const INITIAL_SETTINGS: Settings = {
   theme: "dark",
-  accentColor: "#b58aff",
+  accentColor: "#B7A1F3",
   serverUrl: "",
   apiUrl: "",
   accessCode: "",

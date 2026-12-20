@@ -52,7 +52,7 @@ export function ServerOverview() {
 function ServerOverviewContent() {
   const { server, setDialog, updateServer, toggleServerMuted, connected } = useLightChat();
   const [name, setName] = useState(server?.name ?? "");
-  const [color, setColor] = useState(server?.color ?? "#87955a");
+  const [color, setColor] = useState(server?.color ?? "#B7A1F3");
   const [saving, setSaving] = useState(false);
   if (!server) return null;
   return (

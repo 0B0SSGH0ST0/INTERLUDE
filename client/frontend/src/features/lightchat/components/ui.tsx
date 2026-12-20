@@ -7,7 +7,7 @@ import { initials } from "../logic";
 import type { Status, User } from "../types";
 
 export const btnPrimary =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
+  "lc-primary-button inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
 export const btnGhost =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 font-medium text-foreground hover:bg-surface";
 export const inputClass =
@@ -49,7 +49,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       className={cn(
         "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
         active
-          ? "bg-primary text-primary-foreground hover:bg-primary-hover"
+          ? "lc-primary-button bg-primary text-primary-foreground hover:bg-primary-hover"
           : danger
             ? "bg-surface text-destructive hover:bg-surface"
             : "text-muted-foreground hover:bg-surface hover:text-foreground",

@@ -131,7 +131,7 @@ export function normalizeTheme(value: unknown): Theme {
 }
 
 export function normalizeAccentColor(value: unknown): string {
-  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "#d7ed78";
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "#B7A1F3";
 }
 
 export function accentForeground(color: string): string {
@@ -141,7 +141,7 @@ export function accentForeground(color: string): string {
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   const luminance = 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
-  return luminance > 0.179 ? "#252916" : "#f6fbf9";
+  return luminance > 0.179 ? "#09090D" : "#F8F7FC";
 }
 
 export function initials(name: string): string {

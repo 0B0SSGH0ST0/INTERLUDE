@@ -66,7 +66,7 @@ const initialServers: Server[] = [
   {
     id: "lightchat",
     name: "INTERLUDE",
-    color: "#9468dc",
+    color: "#9275DE",
     muted: false,
     channels: [
       { id: "lightchat-general", name: "general", kind: "text", muted: false, unread: 0 },
@@ -173,7 +173,7 @@ function withDirectServer(servers: Server[], conversations: DirectConversation[]
   const direct: Server = {
     id: DIRECT_SERVER_ID,
     name: "Messaggi privati",
-    color: "#87955a",
+    color: "#9275DE",
     muted: false,
     channels: conversations.map((conversation) => ({
       id: conversation.room,
@@ -230,7 +230,7 @@ function decodeInvite(code: string): WireInvite | null {
 function useLightChatState() {
   const [directRooms, setDirectRooms] = useState<DirectConversation[]>(() => readLocal("lc-direct-rooms", []));
   const [me, setMe] = useState<Profile>(() =>
-    readLocal("lc-profile", { name: "Colom", color: "#677d3c", status: "online", statusText: "" }),
+    readLocal("lc-profile", { name: "Colom", color: "#B7A1F3", status: "online", statusText: "" }),
   );
   const [servers, setServers] = useState<Server[]>(() => withDirectServer(readLocal("lc-servers", initialServers), readLocal("lc-direct-rooms", [])));
   const [serverId, setServerId] = useState(servers[0]?.id ?? "lightchat");
@@ -499,7 +499,7 @@ function useLightChatState() {
               setUsers((u) => {
                 const next = { ...u };
                 for (const [id, name] of Object.entries(names)) {
-                  next[id] = { id, name, color: "#1f6f8b", status: "online" };
+                  next[id] = { id, name, color: "#A78BFA", status: "online" };
                 }
                 return next;
               });
@@ -517,7 +517,7 @@ function useLightChatState() {
               setUsers((u) => {
                 const next = { ...u };
                 for (const [id, name] of Object.entries(names)) {
-                  next[id] = { id, name, color: "#1f6f8b", status: "online" };
+                  next[id] = { id, name, color: "#A78BFA", status: "online" };
                 }
                 return next;
               });
@@ -646,7 +646,7 @@ function useLightChatState() {
             const next = { ...current };
             peers.filter((p) => !p.local).forEach((p) => {
               const id = "voice:" + p.identity;
-              next[id] = { id, name: p.name || p.identity, color: "#1f6f8b", status: "online" };
+              next[id] = { id, name: p.name || p.identity, color: "#A78BFA", status: "online" };
             });
             return next;
           });
@@ -683,7 +683,7 @@ function useLightChatState() {
     root.style.setProperty("--user-accent-foreground", accentForeground(settings.accentColor));
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
       "content",
-      settings.theme === "dark" ? "#12130f" : "#f3f0e8",
+      settings.theme === "dark" ? "#000000" : "#F8F7FC",
     );
   }, [settings.theme, settings.accentColor]);
 
@@ -709,7 +709,7 @@ function useLightChatState() {
       : users[id] ?? {
           id,
           name: id.startsWith("remote:") ? id.slice(7) : "Utente",
-          color: "#87955a",
+          color: "#9275DE",
           status: "online",
         };
 
@@ -1098,7 +1098,7 @@ function useLightChatState() {
         return [...current, {
           id: payload.serverId,
           name: payload.serverName,
-          color: "#87955a",
+          color: "#9275DE",
           muted: false,
           channels: [{ id: payload.channelId, name: payload.channelName, room: payload.room,
             kind: payload.room.startsWith("voice-") ? "voice" : "text", muted: false, unread: 0 }],

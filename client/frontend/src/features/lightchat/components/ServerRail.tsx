@@ -22,7 +22,7 @@ export function ServerRail() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" className="lc-space-select" aria-label="Seleziona spazio">
-            <span className="lc-space-badge" style={{ backgroundColor: server?.color ?? "#d7ed78" }}>
+            <span className="lc-space-badge" style={{ backgroundColor: server?.color ?? "#B7A1F3" }}>
               {server ? initials(server.name) : "LC"}
             </span>
             <span className="lc-space-select-copy">

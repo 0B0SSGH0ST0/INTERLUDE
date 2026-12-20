@@ -39,11 +39,67 @@
       }
 
       .splash-art {
+        position: relative;
+        z-index: 2;
         width: min(72vw, 430px);
         height: auto;
         margin-bottom: 4px;
         filter: drop-shadow(0 18px 48px color-mix(in srgb, var(--user-accent, #b58aff) 18%, transparent));
         animation: splash-float 5s ease-in-out infinite;
+      }
+
+      .splash-starfield {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        background-image:
+          radial-gradient(1px 1px at 23px 34px, rgba(248, 247, 252, 0.78) 98%, transparent),
+          radial-gradient(1px 1px at 107px 82px, rgba(183, 161, 243, 0.72) 98%, transparent),
+          radial-gradient(1.5px 1.5px at 61px 151px, rgba(248, 247, 252, 0.62) 98%, transparent);
+        background-size: 190px 180px, 280px 240px, 390px 320px;
+        background-repeat: repeat;
+        animation: splash-star-drift 100s linear infinite;
+      }
+
+      .splash-starfield::after {
+        position: absolute;
+        top: 14%;
+        left: 72%;
+        width: 110px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(248, 247, 252, 0.95), transparent);
+        opacity: 0;
+        content: "";
+        transform: rotate(-28deg);
+        animation: splash-shooting-star 8s ease-in-out infinite;
+      }
+
+      .splash-orbit {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        z-index: 1;
+        width: min(88vw, 590px);
+        height: min(58vw, 360px);
+        border: 1px solid color-mix(in srgb, var(--user-accent, #b58aff) 44%, transparent);
+        border-radius: 50%;
+        box-shadow: 0 0 24px color-mix(in srgb, var(--user-accent, #b58aff) 12%, transparent), inset 0 0 18px color-mix(in srgb, var(--user-accent, #b58aff) 7%, transparent);
+        pointer-events: none;
+        transform: translate(-50%, -50%) rotate(-18deg);
+        animation: splash-orbit 38s linear infinite;
+      }
+
+      .splash-orbit::after {
+        position: absolute;
+        top: 5%;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #e8dcff;
+        box-shadow: 0 0 14px 4px color-mix(in srgb, var(--user-accent, #b58aff) 72%, transparent);
+        content: "";
       }
 
       .splash-tagline {
@@ -89,6 +145,22 @@
         }
       }
 
+      @keyframes splash-star-drift {
+        from { background-position: 0 0, 0 0, 0 0; }
+        to { background-position: 190px 180px, -280px -240px, 390px -320px; }
+      }
+
+      @keyframes splash-shooting-star {
+        0%, 62%, 100% { opacity: 0; transform: translate3d(20vw, -8vh, 0) rotate(-28deg); }
+        65% { opacity: 0.9; }
+        76% { opacity: 0; transform: translate3d(-72vw, 58vh, 0) rotate(-28deg); }
+      }
+
+      @keyframes splash-orbit {
+        from { transform: translate(-50%, -50%) rotate(-18deg); }
+        to { transform: translate(-50%, -50%) rotate(342deg); }
+      }
+
       @keyframes splash-progress {
         from {
           transform: translateX(-110%);
@@ -111,6 +183,8 @@
   </head>
   <body>
     <div id="startup-splash" role="status" aria-live="polite">
+      <div class="splash-starfield" aria-hidden="true"></div>
+      <div class="splash-orbit" aria-hidden="true"></div>
       <img class="splash-art" src="/interlude-logo.png" alt="Logo orbitale INTERLUDE" />
       <p class="splash-tagline">Chat, voce e spazi condivisi.</p>
       <div class="splash-progress" aria-hidden="true"></div>

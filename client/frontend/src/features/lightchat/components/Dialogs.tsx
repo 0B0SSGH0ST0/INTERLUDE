@@ -83,7 +83,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (c: 
 function CreateServerForm() {
   const { createServer, setDialog } = useLightChat();
   const [name, setName] = useState("");
-  const [color, setColor] = useState(AVATAR_COLORS[1] ?? "#2d7d46");
+  const [color, setColor] = useState(AVATAR_COLORS[1] ?? "#9275DE");
   const valid = name.trim().length >= 2;
   return (
     <form
@@ -507,7 +507,7 @@ function SettingsBody() {
                 className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1"
                 onChange={(event) => patchSettings({ accentColor: event.target.value })} />
               <span className="font-mono text-sm uppercase">{settings.accentColor}</span>
-              <button type="button" className={btnGhost} onClick={() => patchSettings({ accentColor: "#d7ed78" })}>
+              <button type="button" className={btnGhost} onClick={() => patchSettings({ accentColor: "#B7A1F3" })}>
                 Ripristina colore
               </button>
             </div>

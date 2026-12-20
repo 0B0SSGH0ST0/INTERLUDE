@@ -1,4 +1,4 @@
-# LightChat — AGENTS.md
+# INTERLUDE — regole di sviluppo
 
 ## Stack
 
@@ -47,4 +47,4 @@ Rust, Tauri 2, React, Vite, LiveKit, PostgreSQL e Docker.
 ## Git
 - Commit: `feat:`, `fix:`, `perf:`, `refactor:` + breve descrizione
 - Branch: `feat/name`, `fix/name`
-- Mai `--force push`, mai `--no-verify`   
+- Mai `--force push`, mai `--no-verify`

@@ -29,8 +29,8 @@ Se `docker version` mostra solo il client e segnala che manca il motore, avvia D
 
 ```powershell
 cd $HOME\Desktop
-git clone https://github.com/0B0SSGH0ST0/LightChat.git
-cd LightChat
+git clone https://github.com/0B0SSGH0ST0/INTERLUDE.git
+cd INTERLUDE
 git status
 ```
 
@@ -60,7 +60,7 @@ Installa la CLI Tauri 2 una volta se `cargo tauri` non è disponibile.
 cargo install tauri-cli --version "^2" --locked
 ```
 
-Da `LightChat`:
+Da `INTERLUDE`:
 
 ```powershell
 npm.cmd --prefix client/frontend ci
@@ -94,15 +94,6 @@ cargo tauri build --ci --bundles nsis -- --locked
 ```
 
 La variabile vale per la sessione PowerShell corrente; non aggiungere al repository percorsi specifici del PC.
-
-Per compilare una variante facoltativa `INTERLUDE-Inno-Setup.exe` con Inno Setup, installa Inno Setup dal [sito ufficiale](https://jrsoftware.org/inno-setup/downloads). Lo script usa `client\src-tauri\target\release\interlude.exe` e `MicrosoftEdgeWebView2Setup.exe` nella stessa cartella. Se il bootstrapper manca, scaricalo dalla [pagina ufficiale Microsoft WebView2](https://go.microsoft.com/fwlink/p/?LinkId=2124703), salvalo come `client\src-tauri\target\release\MicrosoftEdgeWebView2Setup.exe` e verifica la firma digitale Microsoft. Dalla cartella `client` compila lo script:
-
-```powershell
-$iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'
-& $iscc ..\installer\LightChat.iss
-```
-
-L’installer Inno Setup viene creato in `client\src-tauri\target\release\bundle\inno\INTERLUDE-Inno-Setup.exe`. Inno Setup 7 segnala che l’uso commerciale richiede una licenza appropriata: verifica i termini prima di distribuire commercialmente.
 
 ## 5. Verifica
 

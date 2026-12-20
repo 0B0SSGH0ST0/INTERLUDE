@@ -71,8 +71,8 @@ docker run -d --name lightchat-db --restart unless-stopped \
 Clonare il repository e, dalla sua root, costruire e avviare l'API:
 
 ```bash
-git clone https://github.com/0B0SSGH0ST0/LightChat.git
-cd LightChat
+git clone https://github.com/0B0SSGH0ST0/INTERLUDE.git
+cd INTERLUDE
 docker build -f server/api/Dockerfile -t lightchat-api:beta .
 docker run -d --name lightchat-api --restart unless-stopped \
   --network lightchat-online \
@@ -129,11 +129,11 @@ dati nel workspace online.
 
 ## 5. Generare l'eseguibile e l'installer Windows
 
-Da un prompt **x64 Native Tools** di Visual Studio sul PC di build:
+Da un prompt **x64 Native Tools** di Visual Studio sul PC di build, dalla cartella clonata del repository:
 
 ```bat
-cd /d "C:\Users\colom\Documents\Progetto predefinito\LightChat"
-cd /d client\src-tauri
+cd /d "C:\percorso\INTERLUDE"
+cd client\src-tauri
 set CARGO_TARGET_DIR=C:\lctarget
 set "NSISDIR=C:\Program Files (x86)\NSIS"
 set "PATH=%PATH%;%NSISDIR%"
@@ -145,51 +145,17 @@ cargo tauri build --ci --bundles nsis --features tauri/custom-protocol -- --lock
 L'eseguibile viene generato come `C:\lctarget\release\interlude.exe`.
 L'installer Tauri NSIS è generato sotto
 `C:\lctarget\release\bundle\nsis\` con un nome simile a
-`INTERLUDE_0.1.0_x64-setup.exe`. Copiare l'installer e l'app portatile nella
-cartella `releases`:
+`INTERLUDE_0.1.0_x64-setup.exe`. Per una build pronta senza configurare gli
+strumenti sul PC, scaricare l'artefatto `INTERLUDE-Windows-x64` dall'ultima
+esecuzione riuscita del workflow **Windows desktop build** su GitHub Actions.
 
-```powershell
-$installer = Get-ChildItem 'C:\lctarget\release\bundle\nsis' -Filter '*setup.exe' |
-  Select-Object -First 1
-Copy-Item $installer.FullName '.\releases\INTERLUDE-Setup.exe' -Force
-Copy-Item 'C:\lctarget\release\interlude.exe' '.\releases\interlude-windows-x64.exe' -Force
-```
-
-La creazione richiede la toolchain
-Rust/Node e NSIS **solo sul PC di build**; il computer destinatario non necessita
-di strumenti di sviluppo. L'installer include il frontend prodotto da Vite e
-il bootstrapper WebView2, che può scaricare il runtime se non è già presente.
+La creazione locale richiede la toolchain Rust/Node e NSIS **solo sul PC di
+build**; il computer destinatario non necessita di strumenti di sviluppo.
+L'installer include il frontend prodotto da Vite e il bootstrapper WebView2,
+che può scaricare il runtime se non è già presente.
 
 Condividere con l'amico l'installer e il codice di accesso tramite un canale
 privato; non inviare API secret LiveKit o credenziali PostgreSQL.
-
-### Variante facoltativa Inno Setup
-
-Per ottenere l’installer NSIS della build corrente, scarica l’artefatto `INTERLUDE-Windows-x64` dall’ultima esecuzione riuscita di **Windows desktop build** nella scheda Actions di GitHub. Per compilare una variante locale facoltativa, il repository include `installer/LightChat.iss`.
-Dopo aver installato Inno Setup 6 sul PC di build, eseguire dalla root del
-repository in PowerShell:
-
-```powershell
-$root = (Get-Location).Path
-Set-Location "$root\client\frontend"
-npm ci
-npm run build
-Set-Location "$root\client\src-tauri"
-cargo build --release --locked --features tauri/custom-protocol
-Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
-  -OutFile ".\target\release\MicrosoftEdgeWebView2Setup.exe"
-Set-Location $root
-$iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
-if (-not $iscc) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
-& $iscc ".\installer\LightChat.iss"
-if ($LASTEXITCODE -ne 0) { throw "Compilazione Inno Setup non riuscita" }
-Copy-Item ".\client\src-tauri\target\release\bundle\inno\INTERLUDE-Inno-Setup.exe" `
-  ".\releases\INTERLUDE-Inno-Setup.exe" -Force
-```
-
-Il pacchetto contiene `interlude.exe` (frontend Tauri incorporato) e il
-bootstrapper WebView2 firmato Microsoft. L'installer non è firmato dal progetto:
-Windows SmartScreen potrebbe mostrare un avviso al primo download.
 
 ## 6. Prima chiamata e invito
 

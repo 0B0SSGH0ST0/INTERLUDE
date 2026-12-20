@@ -9,13 +9,12 @@ Il centro impostazioni include tema scuro/chiaro, colore principale personalizza
 - [Scarica l’eseguibile portatile](releases/interlude-windows-x64.exe)
 - [Hash e requisiti](releases/README.md)
 
-L’installer aggiornato viene generato dalla workflow GitHub Actions **Windows desktop build**. Apri la scheda [Actions](https://github.com/0B0SSGH0ST0/LightChat/actions), seleziona l’ultima esecuzione riuscita e scarica l’artefatto `INTERLUDE-Windows-x64`. L’eseguibile portatile qui sopra è già disponibile nel repository.
+L’installer e l’eseguibile aggiornati vengono generati dalla workflow GitHub Actions **Windows desktop build**. Apri la scheda [Actions](https://github.com/0B0SSGH0ST0/INTERLUDE/actions), seleziona l’ultima esecuzione riuscita e scarica l’artefatto `INTERLUDE-Windows-x64`.
 
 ## Guide
 
 - [Installazione e avvio su Windows](docs/SETUP_WINDOWS.md)
 - [Configurazione della beta online](README_BETA_ONLINE.md)
-- [Consegna e attività rimanenti](docs/AI_HANDOFF.md)
 - [Regole di lavoro](AGENTS.md)
 
 ## Struttura
@@ -26,8 +25,7 @@ L’installer aggiornato viene generato dalla workflow GitHub Actions **Windows 
 | `client/src-tauri/` | Client Rust e configurazione Tauri |
 | `server/api/` | API e migrazioni PostgreSQL |
 | `server/` | Servizi locali Docker |
-| `installer/` | Ricetta Inno Setup |
-| `releases/` | Eseguibili e installer distribuiti |
+| `releases/` | Note sulla distribuzione Windows |
 
 ## Avvio locale su Windows
 

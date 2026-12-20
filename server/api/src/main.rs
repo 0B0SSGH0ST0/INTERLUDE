@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
+use sha2::{Digest, Sha256};
 use protocol::{ChatEvent, DirectoryEvent};
 use serde::{Deserialize, Serialize};
 use sqlx::postgres::{PgPool, PgPoolOptions};
@@ -76,6 +77,40 @@ struct TokenRequest {
     identity: String,
     name: String,
     room: String,
+    member_identity: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectCreateRequest {
+    identity: String,
+    name: String,
+    peer_name: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectCreateResponse {
+    room: String,
+    credential: String,
+    invite_code: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectAcceptRequest {
+    room: String,
+    invite_code: String,
+    identity: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectAcceptResponse {
+    room: String,
+    credential: String,
+    peer_name: String,
 }
 
 #[derive(Serialize)]
@@ -174,6 +209,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .route("/healthz", get(health))
         .route("/v1/livekit/token", post(issue_token))
+        .route("/v1/direct/create", post(create_direct_room))
+        .route("/v1/direct/accept", post(accept_direct_room))
         .route("/v1/snapshot", get(snapshot))
         .route("/v1/mutation", post(mutate))
         .with_state(state);
@@ -246,6 +283,157 @@ fn authorized(state: &AppState, headers: &HeaderMap) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn digest(value: &str) -> Vec<u8> {
+    Sha256::digest(value.as_bytes()).to_vec()
+}
+
+async fn authorize_direct_room(
+    state: &AppState,
+    headers: &HeaderMap,
+    room: &str,
+    identity: &str,
+) -> Result<(), ApiError> {
+    if !room.starts_with("dm-") {
+        return Ok(());
+    }
+    let token = headers
+        .get("x-lightchat-direct-token")
+        .and_then(|value| value.to_str().ok())
+        .ok_or_else(|| ApiError {
+            status: StatusCode::FORBIDDEN,
+            message: "questa chat privata richiede il suo invito personale".into(),
+        })?;
+    let member = headers
+        .get("x-lightchat-member")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(identity);
+    let row = sqlx::query(
+        "SELECT owner_identity, owner_token_hash, peer_identity, peer_token_hash FROM lightchat_direct_rooms WHERE room_id = $1",
+    )
+    .bind(room)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(ApiError::internal)?
+    .ok_or_else(|| ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "chat privata inesistente o rimossa".into(),
+    })?;
+    let owner_identity: String = row.try_get("owner_identity").map_err(ApiError::internal)?;
+    let owner_hash: Vec<u8> = row.try_get("owner_token_hash").map_err(ApiError::internal)?;
+    let peer_identity: Option<String> = row.try_get("peer_identity").map_err(ApiError::internal)?;
+    let peer_hash: Option<Vec<u8>> = row.try_get("peer_token_hash").map_err(ApiError::internal)?;
+    let supplied_hash = digest(token);
+    let owner_ok = member == owner_identity && constant_time_eq(&supplied_hash, &owner_hash);
+    let peer_ok = peer_identity.as_deref() == Some(member)
+        && peer_hash
+            .as_deref()
+            .is_some_and(|expected| constant_time_eq(&supplied_hash, expected));
+    if owner_ok || peer_ok {
+        Ok(())
+    } else {
+        Err(ApiError {
+            status: StatusCode::FORBIDDEN,
+            message: "non sei uno dei due partecipanti autorizzati a questa chat".into(),
+        })
+    }
+}
+
+async fn create_direct_room(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<DirectCreateRequest>,
+) -> Result<Json<DirectCreateResponse>, ApiError> {
+    authorized(&state, &headers)?;
+    if request.identity.trim().is_empty()
+        || request.identity.len() > 128
+        || request.name.trim().is_empty()
+        || request.name.chars().count() > 128
+        || request.peer_name.trim().is_empty()
+        || request.peer_name.chars().count() > 128
+    {
+        return Err(ApiError::bad_request("identità e nomi dei partecipanti non validi"));
+    }
+    let room = format!("dm-{}", uuid::Uuid::new_v4().simple());
+    let credential = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    let invite_code = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    sqlx::query(
+        "INSERT INTO lightchat_direct_rooms (room_id, owner_identity, owner_name, owner_token_hash, invite_hash) VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(&room)
+    .bind(&request.identity)
+    .bind(request.name.trim())
+    .bind(digest(&credential))
+    .bind(digest(&invite_code))
+    .execute(&state.pool)
+    .await
+    .map_err(ApiError::internal)?;
+    Ok(Json(DirectCreateResponse { room, credential, invite_code }))
+}
+
+async fn accept_direct_room(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<DirectAcceptRequest>,
+) -> Result<Json<DirectAcceptResponse>, ApiError> {
+    authorized(&state, &headers)?;
+    if !request.room.starts_with("dm-")
+        || request.room.len() > 128
+        || request.identity.trim().is_empty()
+        || request.identity.len() > 128
+        || request.name.trim().is_empty()
+        || request.name.chars().count() > 128
+        || request.invite_code.len() < 32
+        || request.invite_code.len() > 128
+    {
+        return Err(ApiError::bad_request("invito o identità non validi"));
+    }
+    let mut transaction = state.pool.begin().await.map_err(ApiError::internal)?;
+    let row = sqlx::query(
+        "SELECT owner_identity, owner_name, peer_identity, invite_hash FROM lightchat_direct_rooms WHERE room_id = $1 FOR UPDATE",
+    )
+    .bind(&request.room)
+    .fetch_optional(&mut *transaction)
+    .await
+    .map_err(ApiError::internal)?
+    .ok_or_else(|| ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "invito scaduto o chat privata inesistente".into(),
+    })?;
+    let owner_identity: String = row.try_get("owner_identity").map_err(ApiError::internal)?;
+    let owner_name: String = row.try_get("owner_name").map_err(ApiError::internal)?;
+    let peer_identity: Option<String> = row.try_get("peer_identity").map_err(ApiError::internal)?;
+    let invite_hash: Vec<u8> = row.try_get("invite_hash").map_err(ApiError::internal)?;
+    if request.identity == owner_identity {
+        return Err(ApiError::bad_request("non puoi accettare il tuo stesso invito"));
+    }
+    if peer_identity.is_some() {
+        return Err(ApiError {
+            status: StatusCode::CONFLICT,
+            message: "questa conversazione privata ha già il suo secondo partecipante".into(),
+        });
+    }
+    if !constant_time_eq(&digest(&request.invite_code), &invite_hash) {
+        return Err(ApiError {
+            status: StatusCode::UNAUTHORIZED,
+            message: "codice invito errato o già utilizzato".into(),
+        });
+    }
+    let credential = format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple());
+    sqlx::query(
+        "UPDATE lightchat_direct_rooms SET peer_identity = $2, peer_name = $3, peer_token_hash = $4, invite_hash = ''::bytea WHERE room_id = $1",
+    )
+    .bind(&request.room)
+    .bind(&request.identity)
+    .bind(request.name.trim())
+    .bind(digest(&credential))
+    .execute(&mut *transaction)
+    .await
+    .map_err(ApiError::internal)?;
+    transaction.commit().await.map_err(ApiError::internal)?;
+    Ok(Json(DirectAcceptResponse { room: request.room, credential, peer_name: owner_name }))
+}
+
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     if left.len() != right.len() {
         return false;
@@ -279,6 +467,32 @@ async fn issue_token(
     {
         return Err(ApiError::bad_request("identity, nome o stanza non validi"));
     }
+    if request.room.starts_with("dm-") {
+        let member = headers
+            .get("x-lightchat-member")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| ApiError {
+                status: StatusCode::FORBIDDEN,
+                message: "identità della chat privata mancante; riconnettiti con il tuo invito".into(),
+            })?;
+        let expected_voice_identity = format!("{member}-voice");
+        if request.member_identity.as_deref() != Some(member)
+            || request.identity != expected_voice_identity
+        {
+            return Err(ApiError {
+                status: StatusCode::FORBIDDEN,
+                message: "la chat privata accetta solo la tua identità vocale autorizzata".into(),
+            });
+        }
+    }
+    authorize_direct_room(
+        &state,
+        &headers,
+        &request.room,
+        request.member_identity.as_deref().unwrap_or(&request.identity),
+    )
+    .await?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(ApiError::internal)?
@@ -321,6 +535,7 @@ async fn snapshot(
     if query.room.trim().is_empty() || query.room.len() > 128 {
         return Err(ApiError::bad_request("room non valida"));
     }
+    authorize_direct_room(&state, &headers, &query.room, "").await?;
     let row = sqlx::query("SELECT state FROM lightchat_state WHERE singleton = TRUE")
         .fetch_one(&state.pool)
         .await
@@ -354,6 +569,10 @@ async fn mutate(
     }
     if request.room.len() > 128 {
         return Err(ApiError::bad_request("room non valida"));
+    }
+    authorize_direct_room(&state, &headers, &request.room, "").await?;
+    if request.room.starts_with("dm-") && request.directory.is_some() {
+        return Err(ApiError::bad_request("una chat privata non contiene una directory condivisa"));
     }
     let mutation = match (request.chat, request.directory) {
         (Some(chat), None) => PersistMutation::Chat(chat),

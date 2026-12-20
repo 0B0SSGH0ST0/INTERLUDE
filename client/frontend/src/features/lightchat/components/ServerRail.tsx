@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronDown, MessageCirclePlus, Plus } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -34,6 +34,14 @@ export function ServerRail() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
           <DropdownMenuLabel>Le tue community</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => setDialog("directMessage")} className="gap-3 py-2">
+            <span className="lc-menu-space-icon bg-primary/20 text-primary"><MessageCirclePlus className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">Nuova chat privata</span>
+              <small className="block text-xs text-muted-foreground">Una conversazione solo per due</small>
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {servers.map((item) => {
             const count = unread(item.id);
             const active = item.id === server?.id;

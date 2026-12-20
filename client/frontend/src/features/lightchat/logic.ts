@@ -6,10 +6,51 @@ export function describeVoiceError(details: string, configured: boolean): string
   if (/microfon|microphone|cpal|audio device|input device|output device|dispositivo di (input|output) audio|configurazione audio|stream audio|wasapi/i.test(details)) {
     return "Controlla che microfono e uscita audio siano disponibili, poi riprova.";
   }
+  if (/codice di accesso non valido|401|unauthorized/i.test(details)) {
+    return "Il codice di accesso al servizio online non è valido. Verificalo nelle impostazioni di connessione.";
+  }
+  if (/API online non raggiungibile|servizio online non raggiungibile|archivio online non raggiungibile/i.test(details)) {
+    return "Il servizio online non risponde. Controlla l'indirizzo API e che il server sia avviato.";
+  }
+  if (/serverUrl non valido|parametri? di connessione non validi|parametro non valido/i.test(details)) {
+    return "L'indirizzo del server non è valido. Nelle impostazioni usa un indirizzo ws:// o wss://.";
+  }
   if (!configured) {
     return "LightChat cerca un server sul tuo PC. Per chiamare gli amici configura il server condiviso nelle impostazioni.";
   }
   return "Impossibile entrare nel vocale. Controlla la connessione al server e riprova.";
+}
+
+/** Turns connection errors into a problem type and a concrete next step. */
+export function describeChatError(details: string): { title: string; action: string } {
+  if (/codice di accesso non valido|401|unauthorized/i.test(details)) {
+    return {
+      title: "Codice di accesso non valido",
+      action: "Apri Impostazioni > Connessione e verifica il codice di accesso fornito dall'amministratore.",
+    };
+  }
+  if (/configura sia l'indirizzo API|codice di accesso deve contenere|serverUrl non valido|parametri di connessione non validi/i.test(details)) {
+    return {
+      title: "Configurazione incompleta o non valida",
+      action: "Apri Impostazioni > Connessione e controlla indirizzo LiveKit, indirizzo API e codice di accesso.",
+    };
+  }
+  if (/API online non raggiungibile|servizio online non raggiungibile|archivio online non raggiungibile|timeout|scaduta/i.test(details)) {
+    return {
+      title: "Server non raggiungibile",
+      action: "Controlla la connessione Internet, l'indirizzo del server e che i servizi LightChat e LiveKit siano attivi.",
+    };
+  }
+  if (/livekit|connessione a .*fallita|serverurl/i.test(details)) {
+    return {
+      title: "Connessione LiveKit non riuscita",
+      action: "Controlla l'indirizzo LiveKit nelle impostazioni e verifica che il servizio accetti connessioni.",
+    };
+  }
+  return {
+    title: "Errore di connessione",
+    action: "Verifica la connessione e le impostazioni del server. Se il problema continua, condividi i dettagli con chi gestisce LightChat.",
+  };
 }
 
 /** Adds the user's reaction, or removes it when they already reacted with that emoji. */

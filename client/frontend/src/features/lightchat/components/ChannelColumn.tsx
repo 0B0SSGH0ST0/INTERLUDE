@@ -1,4 +1,4 @@
-import { BellOff, ChevronDown, LayoutDashboard, MessageCircle, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
+import { BellOff, ChevronDown, LayoutDashboard, MessageCircle, MessageCirclePlus, Mic, MicOff, PhoneOff, Plus, UserPlus, VolumeX } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -13,7 +13,7 @@ import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
 import { ME } from "../data";
-import { useLightChat } from "../store";
+import { DIRECT_SERVER_ID, useLightChat } from "../store";
 import type { Channel } from "../types";
 import { Avatar, IconButton, Tip, labelClass } from "./ui";
 
@@ -151,7 +151,7 @@ function VoiceChannel({ channel }: { channel: Channel }) {
       </button>
       {failure && (
         <div role="alert" className="mx-1 my-2 rounded-xl border border-border bg-surface p-3 text-xs text-foreground">
-          <p className="font-semibold">Voce non connessa</p>
+          <p className="font-semibold">Problema di connessione vocale</p>
           <p className="mt-1 text-muted-foreground">{failure.message}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {desktopAvailable && <button type="button" className="font-medium text-primary underline" onClick={() => selectChannel(channel.id)}>Riprova</button>}
@@ -174,6 +174,7 @@ function VoiceChannel({ channel }: { channel: Channel }) {
 export function ChannelColumn() {
   const { server, servers, voiceChannelId, leaveVoice, setDialog, toggleServerMuted, selectServer } = useLightChat();
   if (!server) return null;
+  const isDirect = server.id === DIRECT_SERVER_ID;
   const text = server.channels.filter((c) => c.kind === "text");
   const voice = server.channels.filter((c) => c.kind === "voice");
   const voiceChannel = servers.flatMap((s) => s.channels).find((c) => c.id === voiceChannelId);
@@ -184,10 +185,10 @@ export function ChannelColumn() {
       <DropdownMenu>
         <div className="lc-sidebar-heading">
           <div className="min-w-0 flex-1">
-            <p className="lc-eyebrow">COMMUNITY</p>
-            <h2 className="truncate text-lg font-semibold">{server.name}</h2>
+            <p className="lc-eyebrow">{isDirect ? "CONVERSAZIONI PRIVATE" : "COMMUNITY"}</p>
+            <h2 className="truncate text-lg font-semibold">{isDirect ? "Messaggi privati" : server.name}</h2>
             <p className="mt-1 truncate text-xs text-muted-foreground">
-              {text.length} conversazioni <span aria-hidden="true">·</span> {voice.length} stanze voce
+              {isDirect ? "Solo tu e la persona invitata" : <>{text.length} conversazioni <span aria-hidden="true">·</span> {voice.length} stanze voce</>}
             </p>
           </div>
           <DropdownMenuTrigger asChild>
@@ -197,22 +198,28 @@ export function ChannelColumn() {
           </DropdownMenuTrigger>
         </div>
         <DropdownMenuContent className="w-56" align="start">
-          <DropdownMenuItem onSelect={() => selectServer(server.id)}>
-            <LayoutDashboard className="h-4 w-4" /> Pagina del server
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("invite")}>
-            <UserPlus className="h-4 w-4" /> Invita persone
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog("createChannel")}>
-            <Plus className="h-4 w-4" /> Crea canale
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuCheckboxItem
-            checked={server.muted}
-            onCheckedChange={() => toggleServerMuted(server.id)}
-          >
-            Silenzia notifiche del server
-          </DropdownMenuCheckboxItem>
+          {isDirect ? (
+            <DropdownMenuItem onSelect={() => setDialog("directMessage")}>
+              <MessageCirclePlus className="h-4 w-4" /> Nuova chat privata
+            </DropdownMenuItem>
+          ) : <>
+            <DropdownMenuItem onSelect={() => selectServer(server.id)}>
+              <LayoutDashboard className="h-4 w-4" /> Pagina del server
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog("invite")}>
+              <UserPlus className="h-4 w-4" /> Invita persone
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setDialog("createChannel")}>
+              <Plus className="h-4 w-4" /> Crea canale
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={server.muted}
+              onCheckedChange={() => toggleServerMuted(server.id)}
+            >
+              Silenzia notifiche del server
+            </DropdownMenuCheckboxItem>
+          </>}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -220,23 +227,31 @@ export function ChannelColumn() {
         <SectionTitle
           title="Conversazioni"
           addLabel="Crea canale"
-          onAdd={() => setDialog("createChannel")}
+          onAdd={() => setDialog(isDirect ? "directMessage" : "createChannel")}
         />
         <ul className="mt-1 space-y-0.5">
           {text.map((c) => (
             <TextChannel key={c.id} channel={c} />
           ))}
+          {isDirect && text.length === 0 && (
+            <li className="space-y-2 px-2 py-3 text-xs text-muted-foreground">
+              <p>Le chat private compaiono qui dopo aver creato o accettato un invito.</p>
+              <button type="button" className="inline-flex items-center gap-1 font-medium text-primary" onClick={() => setDialog("directMessage")}>
+                <MessageCirclePlus className="h-4 w-4" /> Crea chat privata
+              </button>
+            </li>
+          )}
         </ul>
-        <SectionTitle
+        {!isDirect && <SectionTitle
           title="Stanze voce"
           addLabel="Crea canale vocale"
           onAdd={() => setDialog("createChannel")}
-        />
-        <ul className="mt-1 space-y-0.5">
+        />}
+        {!isDirect && <ul className="mt-1 space-y-0.5">
           {voice.map((c) => (
             <VoiceChannel key={c.id} channel={c} />
           ))}
-        </ul>
+        </ul>}
       </div>
 
       {voiceChannel && (

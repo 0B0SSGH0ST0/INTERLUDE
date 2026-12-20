@@ -1,10 +1,10 @@
-import { Bell, BellOff, CornerUpLeft, MessageCircle, Search, Send, UserPlus, X } from "lucide-react";
+import { Bell, BellOff, CornerUpLeft, MessageCircle, Phone, PhoneOff, Search, Send, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { searchMessages } from "../logic";
-import { useLightChat } from "../store";
+import { describeChatError, searchMessages } from "../logic";
+import { DIRECT_SERVER_ID, useLightChat } from "../store";
 import { MessageItem } from "./MessageItem";
 import { IconButton, Tip, btnPrimary, inputClass } from "./ui";
 
@@ -111,6 +111,7 @@ function Composer() {
 
 export function ChatArea() {
   const {
+    server,
     channel,
     channelId,
     channelMessages,
@@ -128,11 +129,19 @@ export function ChatArea() {
     cloudConnected,
     connectionError,
     reconnectChat,
+    desktopAvailable,
+    openSettings,
+    voiceChannelId,
+    voiceConnectingId,
+    voiceError,
+    joinVoice,
+    leaveVoice,
   } = useLightChat();
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const query = search.open ? search.query : "";
   const visible = useMemo(() => searchMessages(channelMessages, query), [channelMessages, query]);
+  const connectionProblem = connectionError ? describeChatError(connectionError) : null;
 
   useEffect(() => {
     const list = listRef.current;
@@ -145,11 +154,17 @@ export function ChatArea() {
 
   if (!channel) {
     return (
-      <section className="relative z-10 flex min-w-0 flex-1 items-center justify-center p-8 text-center text-muted-foreground">
-        Questo server non ha ancora canali testuali.
+      <section className="relative z-10 flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-muted-foreground">
+        <MessageCircle className="h-9 w-9" aria-hidden="true" />
+        <p>{server?.id === DIRECT_SERVER_ID ? "Qui trovi le chat con i tuoi amici." : "Questo server non ha ancora canali testuali."}</p>
+        {server?.id === DIRECT_SERVER_ID && <button type="button" className={btnPrimary} onClick={() => setDialog("directMessage")}>Crea o accetta un invito</button>}
       </section>
     );
   }
+  const isDirect = Boolean(channel.directToken);
+  const voiceJoined = voiceChannelId === channel.id;
+  const voiceConnecting = voiceConnectingId === channel.id;
+  const directVoiceError = voiceError?.channelId === channel.id ? voiceError : null;
 
   return (
     <section className="lc-chat-view relative z-10 flex min-w-0 flex-1 flex-col" aria-label={`Conversazione ${channel.name}`}>
@@ -180,6 +195,7 @@ export function ChatArea() {
           </span>
         )}
         <div className="flex-1" />
+        {isDirect && <span className="hidden text-xs text-muted-foreground sm:inline">Chat privata · solo voi due</span>}
         <Tip label="Cerca nel canale (Ctrl+F)">
           <IconButton className="h-7 w-7 sm:h-8 sm:w-8" label="Cerca nel canale" active={search.open} onClick={() => (search.open ? closeSearch() : openSearch())}>
             <Search className="h-4 w-4" />
@@ -195,12 +211,32 @@ export function ChatArea() {
             {channel.muted ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
           </IconButton>
         </Tip>
-        <Tip label="Invita persone">
+        {isDirect ? (
+          <Tip label={voiceJoined ? "Esci dalla chiamata privata" : "Avvia chiamata privata"}>
+            <IconButton
+              className="h-7 w-7 sm:h-8 sm:w-8"
+              label={voiceJoined ? "Esci dalla chiamata privata" : voiceConnecting ? "Connessione alla chiamata" : "Avvia chiamata privata"}
+              active={voiceJoined}
+              danger={voiceJoined}
+              disabled={voiceConnecting}
+              onClick={() => voiceJoined ? leaveVoice() : joinVoice(channel.id)}
+            >
+              {voiceJoined ? <PhoneOff className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
+            </IconButton>
+          </Tip>
+        ) : <Tip label="Invita persone">
           <IconButton className="h-7 w-7 sm:h-8 sm:w-8" label="Invita persone" onClick={() => setDialog("invite")}>
             <UserPlus className="h-4 w-4" />
           </IconButton>
-        </Tip>
+        </Tip>}
       </header>
+
+      {directVoiceError && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-sm">
+        <span className="min-w-0 flex-1"><strong>Chiamata non avviata:</strong> {directVoiceError.message}</span>
+        <button type="button" className="font-medium text-primary underline" onClick={() => joinVoice(channel.id)}>Riprova</button>
+        <button type="button" className="font-medium text-primary underline" onClick={() => openSettings("connection")}>Controlla connessione</button>
+        {directVoiceError.details && <details className="w-full text-xs text-muted-foreground"><summary>Dettagli tecnici</summary><p className="break-words">{directVoiceError.details}</p></details>}
+      </div>}
 
       {search.open && (
         <div role="search" className="lc-glass flex shrink-0 items-center gap-3 border-x-0 border-t-0 px-4 py-2">
@@ -231,8 +267,18 @@ export function ChatArea() {
         ) : connectionError ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center" role="alert">
             <h2 className="text-xl font-semibold">Impossibile caricare il canale</h2>
-            <p className="max-w-sm text-sm text-muted-foreground">{connectionError}</p>
+            <p className="max-w-sm text-sm font-medium">{connectionProblem?.title}</p>
+            <p className="max-w-sm text-sm text-muted-foreground">{connectionProblem?.action}</p>
+            <details className="max-w-sm text-left text-xs text-muted-foreground">
+              <summary className="cursor-pointer">Dettagli dell'errore</summary>
+              <p className="mt-1 break-words">{connectionError}</p>
+            </details>
             <button type="button" className={btnPrimary} onClick={reconnectChat}>Riprova</button>
+            {desktopAvailable && (
+              <button type="button" className="text-sm font-medium text-primary underline" onClick={() => openSettings("connection")}>
+                Apri impostazioni di connessione
+              </button>
+            )}
           </div>
         ) : channelMessages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
@@ -242,11 +288,11 @@ export function ChatArea() {
             <span className="lc-empty-kicker">UNO SPAZIO APERTO</span>
             <h2 className="lc-empty-title">Le idee iniziano<br />con un messaggio.</h2>
             <p className="max-w-sm text-muted-foreground">
-              Questa conversazione è tutta da scrivere. Lascia il primo pensiero o invita qualcuno a unirsi.
+              {isDirect ? "Questa conversazione è visibile solo a te e alla persona invitata. Inviatevi un messaggio o avviate una chiamata." : "Questa conversazione è tutta da scrivere. Lascia il primo pensiero o invita qualcuno a unirsi."}
             </p>
-            <button type="button" className={btnPrimary} onClick={() => setDialog("invite")}>
+            {!isDirect && <button type="button" className={btnPrimary} onClick={() => setDialog("invite")}>
               <UserPlus className="h-4 w-4" aria-hidden="true" /> Invita persone
-            </button>
+            </button>}
           </div>
         ) : visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">

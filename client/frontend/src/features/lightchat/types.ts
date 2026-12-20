@@ -110,6 +110,8 @@ export interface Channel {
   description?: string;
   muted: boolean;
   unread: number;
+  /** Per-chat bearer credential; only the two registered participants receive one. */
+  directToken?: string;
 }
 
 export interface Server {
@@ -181,6 +183,7 @@ export type DialogName =
   | "invite"
   | "profile"
   | "settings"
-  | "share";
+  | "share"
+  | "directMessage";
 
 export type SettingsTab = "general" | "appearance" | "connection" | "audio" | "video" | "mode" | "notifications";

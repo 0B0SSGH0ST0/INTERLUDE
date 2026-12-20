@@ -25,13 +25,15 @@ export function AppContextMenu() {
 
   useEffect(() => {
     const show = (event: MouseEvent) => {
+      event.preventDefault();
       if (!(event.target instanceof Element)) return;
       if (menuRef.current?.contains(event.target)) {
-        event.preventDefault();
         return;
       }
-      event.preventDefault();
       const target = event.target;
+      // Message rows have their own richer Radix menu (reply, thread, reactions).
+      // Suppress the WebView menu above, but leave that app menu to its trigger.
+      if (target.closest("[data-lightchat-custom-context]")) return;
       const candidate = target.closest("input, textarea");
       const field = candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement ? candidate : null;
       const selection = window.getSelection();

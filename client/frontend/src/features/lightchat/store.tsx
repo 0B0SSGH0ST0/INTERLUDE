@@ -38,6 +38,8 @@ const invoke = <T,>(command: string, args?: Record<string, unknown>): Promise<T>
     : Promise.reject(new Error("Apri LightChat tramite Tauri"));
 };
 const uid = () => crypto.randomUUID();
+export const DIRECT_SERVER_ID = "lightchat-private";
+type DirectConversation = { room: string; token: string; peerName: string };
 const readLocal = <T,>(key: string, fallback: T): T => {
   try {
     const raw = localStorage.getItem(key);
@@ -139,7 +141,7 @@ function mergeServers(current: Server[], incoming: WireServer[]): Server[] {
 }
 
 function replaceServers(current: Server[], incoming: WireServer[]): Server[] {
-  return incoming.map((wire) => {
+  const replacement = incoming.map((wire) => {
     const existing = current.find((server) => server.id === wire.id);
     return {
       id: wire.id,
@@ -156,6 +158,27 @@ function replaceServers(current: Server[], incoming: WireServer[]): Server[] {
       }),
     };
   });
+  const privateServer = current.find((server) => server.id === DIRECT_SERVER_ID);
+  return privateServer ? [...replacement, privateServer] : replacement;
+}
+
+function withDirectServer(servers: Server[], conversations: DirectConversation[]): Server[] {
+  const direct: Server = {
+    id: DIRECT_SERVER_ID,
+    name: "Messaggi privati",
+    color: "#87955a",
+    muted: false,
+    channels: conversations.map((conversation) => ({
+      id: conversation.room,
+      name: conversation.peerName,
+      room: conversation.room,
+      kind: "text",
+      directToken: conversation.token,
+      muted: false,
+      unread: 0,
+    })),
+  };
+  return [...servers.filter((server) => server.id !== DIRECT_SERVER_ID), direct];
 }
 
 function toChannel(wire: WireChannel) {
@@ -198,10 +221,11 @@ function decodeInvite(code: string): WireInvite | null {
 }
 
 function useLightChatState() {
+  const [directRooms, setDirectRooms] = useState<DirectConversation[]>(() => readLocal("lc-direct-rooms", []));
   const [me, setMe] = useState<Profile>(() =>
     readLocal("lc-profile", { name: "Colom", color: "#677d3c", status: "online", statusText: "" }),
   );
-  const [servers, setServers] = useState<Server[]>(() => readLocal("lc-servers", initialServers));
+  const [servers, setServers] = useState<Server[]>(() => withDirectServer(readLocal("lc-servers", initialServers), readLocal("lc-direct-rooms", [])));
   const [serverId, setServerId] = useState(servers[0]?.id ?? "lightchat");
   const [serverPage, setServerPage] = useState(false);
   const [channelByServer, setChannelByServer] = useState<Record<string, string>>({});
@@ -253,7 +277,7 @@ function useLightChatState() {
   const [loading, setLoading] = useState(false);
   const [chatAttempt, setChatAttempt] = useState(0);
   const [connectionError, setConnectionError] = useState("");
-  const [identity] = useState(() => "lc-" + uid());
+  const [identity] = useState(() => readLocal("lc-identity", "lc-" + uid()));
   const queue = useRef<Promise<void>>(Promise.resolve());
   const voiceBusy = useRef(false);
   const activeRoom = useRef("");
@@ -271,6 +295,15 @@ function useLightChatState() {
   settingsRef.current = settings;
   profileRef.current = me;
   serverPageRef.current = serverPage;
+
+  useEffect(() => {
+    saveLocal("lc-identity", identity);
+  }, [identity]);
+
+  useEffect(() => {
+    saveLocal("lc-direct-rooms", directRooms);
+    setServers((current) => withDirectServer(current, directRooms));
+  }, [directRooms]);
 
   const toast = (title: string, body = "", tone: ToastTone = "info") => {
     const id = uid();
@@ -510,6 +543,7 @@ function useLightChatState() {
   // Open the text channel and seed the shared directory once per room.
   useEffect(() => {
     let cancelled = false;
+    const directToken = channel?.directToken;
     setReady(false);
     setConnected(false);
     connectedRef.current = false;
@@ -535,6 +569,7 @@ function useLightChatState() {
           serverUrl: settings.serverUrl,
           apiUrl: settings.apiUrl,
           accessCode: settings.accessCode,
+          directToken,
         }), 20000, "Connessione non riuscita. Verifica LiveKit e il servizio LightChat online, poi riprova.");
         if (cancelled) return;
         activeRoom.current = room;
@@ -544,6 +579,7 @@ function useLightChatState() {
         if (shouldSeedLocalDirectory(settings.apiUrl, settings.accessCode)) {
           const snapshot = serversRef.current;
           for (const s of snapshot) {
+            if (s.id === DIRECT_SERVER_ID) continue;
             await invoke("chat_upsert_server", {
               server: { id: s.id, name: s.name, color: s.color, channels: [] },
             });
@@ -574,7 +610,7 @@ function useLightChatState() {
     return () => {
       cancelled = true;
     };
-  }, [room, identity, me.name, chatAttempt, settings.serverUrl, settings.apiUrl, settings.accessCode]);
+  }, [room, channel?.directToken, identity, me.name, chatAttempt, settings.serverUrl, settings.apiUrl, settings.accessCode]);
 
   /** Riapre il canale testuale dopo una connessione interrotta. */
   const reconnectChat = () => setChatAttempt((attempt) => attempt + 1);
@@ -700,7 +736,7 @@ function useLightChatState() {
 
   const joinVoice = (id: string) => {
     if (voiceBusy.current || id === voiceChannelId) return;
-    const voice = serversRef.current.flatMap((s) => s.channels).find((c) => c.id === id && c.kind === "voice");
+    const voice = serversRef.current.flatMap((s) => s.channels).find((c) => c.id === id && (c.kind === "voice" || Boolean(c.directToken)));
     if (!voice) return;
     if (!desktop()) {
       setVoiceError({ channelId: id, message: describeVoiceError("desktop", false), details: "" });
@@ -726,6 +762,8 @@ function useLightChatState() {
           serverUrl: settingsRef.current.serverUrl,
           apiUrl: settingsRef.current.apiUrl,
           accessCode: settingsRef.current.accessCode,
+          memberIdentity: identity,
+          directToken: voice.directToken,
         });
         joined = true;
         await invoke("set_muted", { muted: audio.muted });
@@ -772,7 +810,7 @@ function useLightChatState() {
   const selectServer = (id: string) => {
     if (!servers.some((s) => s.id === id)) return;
     setServerId(id);
-    setServerPage(true);
+    setServerPage(id !== DIRECT_SERVER_ID);
     reset();
   };
 
@@ -1071,6 +1109,55 @@ function useLightChatState() {
     toast("Invito accettato", `Canale ${payload.channelName} aggiunto.`, "success");
   };
 
+  const createDirectConversation = async (peerName: string): Promise<string> => {
+    const clean = peerName.trim();
+    if (clean.length < 1 || clean.length > 64) {
+      throw new Error("Inserisci il nome del tuo amico (massimo 64 caratteri).");
+    }
+    const created = await invoke<{ room: string; credential: string; inviteCode: string }>("direct_create", {
+      identity,
+      name: me.name,
+      peerName: clean,
+      apiUrl: settingsRef.current.apiUrl,
+      accessCode: settingsRef.current.accessCode,
+    });
+    setDirectRooms((rooms) => [...rooms.filter((room) => room.room !== created.room), {
+      room: created.room,
+      token: created.credential,
+      peerName: clean,
+    }]);
+    setServerId(DIRECT_SERVER_ID);
+    setChannelByServer((current) => ({ ...current, [DIRECT_SERVER_ID]: created.room }));
+    setServerPage(false);
+    reset();
+    return `lightchat://dm/${created.room}/${created.inviteCode}`;
+  };
+
+  const acceptDirectConversation = async (rawInvite: string): Promise<void> => {
+    const match = rawInvite.trim().match(/(?:lightchat:\/\/dm\/)?(dm-[a-f0-9]{32})[\/\s]+([a-f0-9]{64})$/i);
+    if (!match) {
+      throw new Error("Invito non valido. Incolla il link completo lightchat://dm/… ricevuto dal tuo amico.");
+    }
+    const [, room, inviteCode] = match;
+    const accepted = await invoke<{ room: string; credential: string; peerName: string }>("direct_accept", {
+      room,
+      inviteCode,
+      identity,
+      name: me.name,
+      apiUrl: settingsRef.current.apiUrl,
+      accessCode: settingsRef.current.accessCode,
+    });
+    setDirectRooms((rooms) => [...rooms.filter((item) => item.room !== accepted.room), {
+      room: accepted.room,
+      token: accepted.credential,
+      peerName: accepted.peerName,
+    }]);
+    setServerId(DIRECT_SERVER_ID);
+    setChannelByServer((current) => ({ ...current, [DIRECT_SERVER_ID]: accepted.room }));
+    setServerPage(false);
+    reset();
+  };
+
   const setDialog = (next: DialogName | null) => rawSetDialog(next);
   const openSettings = (tab: SettingsTab = "general") => {
     setSettingsTab(tab);
@@ -1209,6 +1296,7 @@ function useLightChatState() {
     dismissToast,
     selectChannel,
     selectServer,
+    joinVoice,
     sendMessage,
     sendThreadReply,
     react,
@@ -1240,6 +1328,8 @@ function useLightChatState() {
     openSettings,
     createInvite,
     acceptInvite,
+    createDirectConversation,
+    acceptDirectConversation,
   };
 }
 type LightChat = ReturnType<typeof useLightChatState>;

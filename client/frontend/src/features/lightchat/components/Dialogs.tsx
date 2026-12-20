@@ -285,6 +285,107 @@ function InviteBody() {
   );
 }
 
+function DirectMessageBody() {
+  const { createDirectConversation, acceptDirectConversation, settings, openSettings, toast, setDialog } = useLightChat();
+  const [peerName, setPeerName] = useState("");
+  const [invite, setInvite] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const configured = Boolean(settings.apiUrl.trim() && settings.accessCode.trim());
+
+  const create = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setInviteCode(await createDirectConversation(peerName));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const accept = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await acceptDirectConversation(invite);
+      toast("Chat privata pronta", "Solo tu e il tuo amico potete accedervi.", "success");
+      setDialog(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-muted-foreground">
+        Crea una conversazione riservata a due persone. L&apos;invito si usa una sola volta; il server rifiuta il terzo partecipante.
+      </p>
+      {!configured && (
+        <div className="rounded-md border border-border bg-surface p-3 text-sm">
+          <p>Per collegare due PC devi prima configurare l&apos;API online.</p>
+          <button type="button" className="mt-2 font-medium text-primary underline" onClick={() => openSettings("connection")}>
+            Apri impostazioni di connessione
+          </button>
+        </div>
+      )}
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">Nuova chat</h3>
+        <label htmlFor="direct-friend-name" className={labelClass}>Nome del tuo amico</label>
+        <div className="flex gap-2">
+          <input
+            id="direct-friend-name"
+            value={peerName}
+            onChange={(event) => setPeerName(event.target.value)}
+            maxLength={64}
+            placeholder="Es. Luca"
+            className={inputClass}
+          />
+          <button type="button" className={btnPrimary} disabled={!configured || busy || !peerName.trim()} onClick={() => void create()}>
+            Crea invito
+          </button>
+        </div>
+        {inviteCode && (
+          <div className="space-y-2 rounded-md border border-border bg-surface p-3">
+            <p className="text-xs text-muted-foreground">Manda questo invito solo al tuo amico. Una volta accettato, nessun altro potrà usarlo.</p>
+            <textarea readOnly value={inviteCode} aria-label="Invito per la chat privata" className={`${inputClass} min-h-16 resize-y`} />
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => void navigator.clipboard?.writeText(inviteCode).then(
+                () => toast("Invito copiato", "Incollalo al tuo amico.", "success"),
+                () => toast("Copia non riuscita", "Seleziona e copia il link manualmente.", "error"),
+              )}
+            >
+              Copia invito
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="space-y-2 border-t border-border pt-4">
+        <h3 className="text-sm font-semibold">Accetta un invito</h3>
+        <label htmlFor="direct-invite" className={labelClass}>Link ricevuto</label>
+        <textarea
+          id="direct-invite"
+          value={invite}
+          onChange={(event) => setInvite(event.target.value)}
+          placeholder="lightchat://dm/..."
+          className={`${inputClass} min-h-16 resize-y`}
+        />
+        <button type="button" className={btnPrimary} disabled={!configured || busy || !invite.trim()} onClick={() => void accept()}>
+          Entra nella chat
+        </button>
+      </div>
+      {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">{error}</p>}
+      {busy && <p role="status" className="text-xs text-muted-foreground">Collegamento in corso…</p>}
+    </div>
+  );
+}
+
 function SettingsBody() {
   const { mode, setMode, game, toggleGame, setDialog, settings, patchSettings, resetSettings, devices, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
     useLightChat();
@@ -902,6 +1003,9 @@ export function Dialogs() {
       </Modal>
       <Modal name="share" title="Condividi schermo" description="Scegli uno schermo intero o una singola finestra.">
         <ShareBody />
+      </Modal>
+      <Modal name="directMessage" title="Chat privata" description="Una conversazione riservata a te e a un solo amico.">
+        <DirectMessageBody />
       </Modal>
     </>
   );

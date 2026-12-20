@@ -15,6 +15,21 @@ test("voice errors explain desktop, audio and server failures", () => {
   assert.match(logic.describeVoiceError("errore audio: nessun dispositivo di input audio disponibile", true), /microfono/);
   assert.match(logic.describeVoiceError("connection timeout", false), /server sul tuo PC/);
   assert.match(logic.describeVoiceError("connection timeout", true), /connessione al server/);
+  assert.match(logic.describeVoiceError("API online (401): codice di accesso non valido", true), /codice di accesso/);
+  assert.match(logic.describeVoiceError("API online non raggiungibile", true), /indirizzo API/);
+});
+
+test("chat errors identify a problem type and actionable next step", () => {
+  assert.deepEqual(
+    logic.describeChatError("API online (401): codice di accesso non valido"),
+    {
+      title: "Codice di accesso non valido",
+      action: "Apri Impostazioni > Connessione e verifica il codice di accesso fornito dall'amministratore.",
+    },
+  );
+  assert.match(logic.describeChatError("connessione scaduta").title, /Server non raggiungibile/);
+  assert.match(logic.describeChatError("connessione a LiveKit fallita").title, /LiveKit/);
+  assert.match(logic.describeChatError("errore sconosciuto").action, /condividi i dettagli/);
 });
 
 test("reaction toggles one user without removing other users", () => {

@@ -105,7 +105,7 @@ function Shell() {
             <p className="min-w-0 flex-1">
               {desktopAvailable
                 ? "Modalità locale. Per chiamare amici su altri PC, configura il server condiviso."
-                : "Anteprima nel browser. Per usare il microfono, apri LightChat su Windows."}
+                : "Anteprima nel browser: i menu del browser (Indietro, Aggiorna e simili) sono controllati dal browser. Per usare LightChat come app e il microfono, installa e apri il client Windows."}
             </p>
             {desktopAvailable && <button type="button" className="shrink-0 font-semibold text-primary underline" onClick={() => openSettings("connection")}>Configura server</button>}
           </div>

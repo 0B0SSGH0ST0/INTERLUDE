@@ -86,6 +86,7 @@ export function MessageItem({ message, query }: { message: Message; query: strin
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <article
+          data-lightchat-custom-context
           aria-label={`Messaggio di ${author.name} alle ${message.time}`}
           className={cn(
             "lc-message-item group flex gap-3",

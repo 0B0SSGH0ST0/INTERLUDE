@@ -59,6 +59,8 @@ async fn join_room(
     server_url: Option<String>,
     api_url: Option<String>,
     access_code: Option<String>,
+    member_identity: Option<String>,
+    direct_token: Option<String>,
 ) -> Result<(), String> {
     {
         let guard = state.session.lock().await;
@@ -67,6 +69,14 @@ async fn join_room(
         }
     }
     let cloud = cloud::CloudClient::from_optional(api_url.as_deref(), access_code.as_deref())?;
+    let cloud = match (cloud, direct_token.as_deref()) {
+        (Some(client), Some(token)) => Some(client.for_direct(
+            member_identity.as_deref().unwrap_or(&identity),
+            token,
+        )),
+        (None, Some(_)) => return Err("Configura l'API online per entrare nella chat privata".into()),
+        (client, None) => client,
+    };
     let session = CallSession::connect(
         app,
         &identity,
@@ -297,8 +307,14 @@ async fn chat_open(
     server_url: Option<String>,
     api_url: Option<String>,
     access_code: Option<String>,
+    direct_token: Option<String>,
 ) -> Result<(), String> {
     let cloud = cloud::CloudClient::from_optional(api_url.as_deref(), access_code.as_deref())?;
+    let cloud = match (cloud, direct_token.as_deref()) {
+        (Some(client), Some(token)) => Some(client.for_direct(&identity, token)),
+        (None, Some(_)) => return Err("Configura l'API online per aprire la chat privata".into()),
+        (client, None) => client,
+    };
     let generation = state.chat_generation.fetch_add(1, Ordering::SeqCst) + 1;
     // Libera subito la connessione precedente senza bloccare lo stato sulla
     // sua chiusura: la chiusura avviene in un task dedicato.
@@ -334,6 +350,40 @@ async fn chat_open(
         });
     }
     Ok(())
+}
+
+fn online_client(api_url: Option<&str>, access_code: Option<&str>) -> Result<cloud::CloudClient, String> {
+    cloud::CloudClient::from_optional(api_url, access_code)?
+        .ok_or_else(|| "Configura indirizzo API e codice di accesso prima di creare una chat privata".into())
+}
+
+/// Creates a private conversation and a single-use invitation for one friend.
+#[tauri::command]
+async fn direct_create(
+    identity: String,
+    name: String,
+    peer_name: String,
+    api_url: Option<String>,
+    access_code: Option<String>,
+) -> Result<cloud::DirectRoomCreated, String> {
+    online_client(api_url.as_deref(), access_code.as_deref())?
+        .create_direct_room(&identity, &name, &peer_name)
+        .await
+}
+
+/// Accepts a single-use private conversation invitation.
+#[tauri::command]
+async fn direct_accept(
+    room: String,
+    invite_code: String,
+    identity: String,
+    name: String,
+    api_url: Option<String>,
+    access_code: Option<String>,
+) -> Result<cloud::DirectRoomAccepted, String> {
+    online_client(api_url.as_deref(), access_code.as_deref())?
+        .accept_direct_room(&room, &invite_code, &identity, &name)
+        .await
 }
 
 /// Closes the text channel when the active server has no text room.
@@ -530,6 +580,8 @@ fn run() -> Result<(), String> {
             screen_share_status,
             chat_open,
             chat_close,
+            direct_create,
+            direct_accept,
             chat_send,
             chat_react,
             chat_thread_reply,

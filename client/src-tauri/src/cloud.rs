@@ -8,6 +8,8 @@ pub struct CloudClient {
     api_url: String,
     access_code: String,
     client: reqwest::Client,
+    direct_member: Option<String>,
+    direct_token: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -26,12 +28,47 @@ pub struct LiveKitCredentials {
     pub token: String,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectRoomCreated {
+    pub room: String,
+    pub credential: String,
+    pub invite_code: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectRoomAccepted {
+    pub room: String,
+    pub credential: String,
+    pub peer_name: String,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TokenRequest<'a> {
     identity: &'a str,
     name: &'a str,
     room: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    member_identity: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectCreateRequest<'a> {
+    identity: &'a str,
+    name: &'a str,
+    peer_name: &'a str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectAcceptRequest<'a> {
+    room: &'a str,
+    invite_code: &'a str,
+    identity: &'a str,
+    name: &'a str,
 }
 
 #[derive(Serialize)]
@@ -79,7 +116,55 @@ impl CloudClient {
             api_url,
             access_code: access_code.to_owned(),
             client,
+            direct_member: None,
+            direct_token: None,
         })
+    }
+
+    /// Adds the per-conversation credential used to enforce private room membership.
+    pub fn for_direct(mut self, identity: &str, credential: &str) -> Self {
+        self.direct_member = Some(identity.to_owned());
+        self.direct_token = Some(credential.to_owned());
+        self
+    }
+
+    /// Creates a private conversation and a one-time invitation for its second participant.
+    pub async fn create_direct_room(
+        &self,
+        identity: &str,
+        name: &str,
+        peer_name: &str,
+    ) -> Result<DirectRoomCreated, String> {
+        let response = self
+            .authorized(self.client.post(self.endpoint("v1/direct/create")))
+            .json(&DirectCreateRequest { identity, name, peer_name })
+            .send()
+            .await
+            .map_err(|error| format!("Creazione chat privata fallita: {error}"))?;
+        if !response.status().is_success() {
+            return Err(response_error(response).await);
+        }
+        response.json().await.map_err(|error| format!("Risposta chat privata non valida: {error}"))
+    }
+
+    /// Accepts a one-time invitation and registers the second member of a private conversation.
+    pub async fn accept_direct_room(
+        &self,
+        room: &str,
+        invite_code: &str,
+        identity: &str,
+        name: &str,
+    ) -> Result<DirectRoomAccepted, String> {
+        let response = self
+            .authorized(self.client.post(self.endpoint("v1/direct/accept")))
+            .json(&DirectAcceptRequest { room, invite_code, identity, name })
+            .send()
+            .await
+            .map_err(|error| format!("Accettazione invito fallita: {error}"))?;
+        if !response.status().is_success() {
+            return Err(response_error(response).await);
+        }
+        response.json().await.map_err(|error| format!("Risposta invito non valida: {error}"))
     }
 
     /// Requests a short-lived LiveKit token from the trusted application API.
@@ -95,6 +180,7 @@ impl CloudClient {
                 identity,
                 name,
                 room,
+                member_identity: self.direct_member.as_deref(),
             })
             .send()
             .await
@@ -180,7 +266,13 @@ impl CloudClient {
     }
 
     fn authorized(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        request.bearer_auth(&self.access_code)
+        let request = request.bearer_auth(&self.access_code);
+        match (self.direct_member.as_deref(), self.direct_token.as_deref()) {
+            (Some(identity), Some(token)) => request
+                .header("x-lightchat-member", identity)
+                .header("x-lightchat-direct-token", token),
+            _ => request,
+        }
     }
 
     fn endpoint(&self, path: &str) -> String {

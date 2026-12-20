@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "LightChat",
+  "productName": "INTERLUDE",
   "version": "0.1.0",
   "identifier": "local.lightchat.client",
   "build": {
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "LightChat",
+        "title": "INTERLUDE",
         "width": 1200,
         "height": 800
       }

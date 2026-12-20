@@ -8,7 +8,7 @@ export const QUICK_EMOJI = ["👍", "❤️", "😂", "🔥", "🎮", "👀"];
 
 export const INITIAL_SETTINGS: Settings = {
   theme: "dark",
-  accentColor: "#d7ed78",
+  accentColor: "#b58aff",
   serverUrl: "",
   apiUrl: "",
   accessCode: "",

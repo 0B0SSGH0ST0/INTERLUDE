@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { INITIAL_SETTINGS, ME } from "./data";
-import { accentForeground, describeVoiceError, formatTime, nextAudioState, normalizeAccentColor, normalizeShareFps, normalizeTheme, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
+import { accentForeground, describeVoiceError, formatTime, getOrCreateClientIdentity, nextAudioState, normalizeAccentColor, normalizeShareFps, normalizeTheme, shouldSeedLocalDirectory, slugifyChannel, toggleReaction, withTimeout } from "./logic";
 import type {
   AudioDeviceInfo,
   Channel,
@@ -35,9 +35,16 @@ const invoke = <T,>(command: string, args?: Record<string, unknown>): Promise<T>
   const api = desktop();
   return api
     ? api.core.invoke<T>(command, args)
-    : Promise.reject(new Error("Apri LightChat tramite Tauri"));
+    : Promise.reject(new Error("Apri INTERLUDE tramite Tauri"));
 };
 const uid = () => crypto.randomUUID();
+const loadClientIdentity = () => {
+  try {
+    return getOrCreateClientIdentity(localStorage, uid);
+  } catch {
+    return { identity: "lc-" + uid(), persisted: false };
+  }
+};
 export const DIRECT_SERVER_ID = "lightchat-private";
 type DirectConversation = { room: string; token: string; peerName: string };
 const readLocal = <T,>(key: string, fallback: T): T => {
@@ -58,8 +65,8 @@ const saveLocal = (key: string, value: unknown) => {
 const initialServers: Server[] = [
   {
     id: "lightchat",
-    name: "LightChat",
-    color: "#87955a",
+    name: "INTERLUDE",
+    color: "#9468dc",
     muted: false,
     channels: [
       { id: "lightchat-general", name: "general", kind: "text", muted: false, unread: 0 },
@@ -198,19 +205,19 @@ function channelRoom(channel: Channel): string {
   return channel.room || `${channel.kind === "voice" ? "voice" : "chat"}-${channel.id}`;
 }
 
-/** Codifica un invito in un link `lightchat://invite/…` sicuro per URL. */
+/** Codifica un invito in un link `interlude://invite/…` sicuro per URL. */
 export function inviteToLink(payload: WireInvite): string {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   let binary = "";
   bytes.forEach((b) => {
     binary += String.fromCharCode(b);
   });
-  return "lightchat://invite/" + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return "interlude://invite/" + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function decodeInvite(code: string): WireInvite | null {
   try {
-    const normalized = code.trim().replace(/^lightchat:\/\/invite\//, "").replace(/-/g, "+").replace(/_/g, "/");
+    const normalized = code.trim().replace(/^(?:interlude|lightchat):\/\/invite\//i, "").replace(/-/g, "+").replace(/_/g, "/");
     const binary = atob(normalized);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as WireInvite;
@@ -277,7 +284,8 @@ function useLightChatState() {
   const [loading, setLoading] = useState(false);
   const [chatAttempt, setChatAttempt] = useState(0);
   const [connectionError, setConnectionError] = useState("");
-  const [identity] = useState(() => readLocal("lc-identity", "lc-" + uid()));
+  const [identityState] = useState(loadClientIdentity);
+  const identity = identityState.identity;
   const queue = useRef<Promise<void>>(Promise.resolve());
   const voiceBusy = useRef(false);
   const activeRoom = useRef("");
@@ -570,7 +578,7 @@ function useLightChatState() {
           apiUrl: settings.apiUrl,
           accessCode: settings.accessCode,
           directToken,
-        }), 20000, "Connessione non riuscita. Verifica LiveKit e il servizio LightChat online, poi riprova.");
+        }), 20000, "Connessione non riuscita. Verifica LiveKit e il servizio INTERLUDE online, poi riprova.");
         if (cancelled) return;
         activeRoom.current = room;
         setReady(true);
@@ -1110,6 +1118,9 @@ function useLightChatState() {
   };
 
   const createDirectConversation = async (peerName: string): Promise<string> => {
+    if (!identityState.persisted) {
+      throw new Error("Non posso salvare un'identità stabile su questo dispositivo. Abilita l'archiviazione locale prima di creare una chat privata.");
+    }
     const clean = peerName.trim();
     if (clean.length < 1 || clean.length > 64) {
       throw new Error("Inserisci il nome del tuo amico (massimo 64 caratteri).");
@@ -1130,13 +1141,16 @@ function useLightChatState() {
     setChannelByServer((current) => ({ ...current, [DIRECT_SERVER_ID]: created.room }));
     setServerPage(false);
     reset();
-    return `lightchat://dm/${created.room}/${created.inviteCode}`;
+    return `interlude://dm/${created.room}/${created.inviteCode}`;
   };
 
   const acceptDirectConversation = async (rawInvite: string): Promise<void> => {
-    const match = rawInvite.trim().match(/(?:lightchat:\/\/dm\/)?(dm-[a-f0-9]{32})[\/\s]+([a-f0-9]{64})$/i);
+    if (!identityState.persisted) {
+      throw new Error("Non posso salvare un'identità stabile su questo dispositivo. Abilita l'archiviazione locale prima di accettare una chat privata.");
+    }
+    const match = rawInvite.trim().match(/(?:(?:interlude|lightchat):\/\/dm\/)?(dm-[a-f0-9]{32})[\/\s]+([a-f0-9]{64})$/i);
     if (!match) {
-      throw new Error("Invito non valido. Incolla il link completo lightchat://dm/… ricevuto dal tuo amico.");
+      throw new Error("Invito non valido. Incolla il link completo interlude://dm/… ricevuto dal tuo amico.");
     }
     const [, room, inviteCode] = match;
     const accepted = await invoke<{ room: string; credential: string; peerName: string }>("direct_accept", {

@@ -38,17 +38,9 @@ function TopBar() {
 
   return (
     <header className="lc-topbar">
-      <div className="lc-brand" aria-label="LightChat">
-        <span className="lc-brand-icon">
-          <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" aria-hidden="true">
-            <path d="M7 8.5A4.5 4.5 0 0 1 11.5 4h9A4.5 4.5 0 0 1 25 8.5v10a4.5 4.5 0 0 1-4.5 4.5H17l-5 5v-5h-.5A4.5 4.5 0 0 1 7 18.5v-10Z" />
-            <path d="M12 14h2l2-4 3 9 2-5h1" />
-          </svg>
-        </span>
-        <span className="lc-brand-copy">
-          <strong>LightChat</strong>
-          <small>idee in movimento</small>
-        </span>
+      <div className="lc-brand" aria-label="INTERLUDE">
+        <img className="lc-brand-wordmark" src="/interlude-wordmark.png" alt="INTERLUDE" />
+        <img className="lc-brand-mark" src="/interlude-mark.png" alt="" aria-hidden="true" />
       </div>
       <span className="lc-topbar-rule" aria-hidden="true" />
       <ServerRail />
@@ -105,7 +97,7 @@ function Shell() {
             <p className="min-w-0 flex-1">
               {desktopAvailable
                 ? "Modalità locale. Per chiamare amici su altri PC, configura il server condiviso."
-                : "Anteprima nel browser: i menu del browser (Indietro, Aggiorna e simili) sono controllati dal browser. Per usare LightChat come app e il microfono, installa e apri il client Windows."}
+                : "Anteprima nel browser: i menu del browser (Indietro, Aggiorna e simili) sono controllati dal browser. Per usare INTERLUDE come app e il microfono, installa e apri il client Windows."}
             </p>
             {desktopAvailable && <button type="button" className="shrink-0 font-semibold text-primary underline" onClick={() => openSettings("connection")}>Configura server</button>}
           </div>

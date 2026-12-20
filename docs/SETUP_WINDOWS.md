@@ -1,6 +1,6 @@
 # Installazione su Windows
 
-Questa guida parte da un PC Windows senza una copia del progetto. Il repository è privato, quindi l’account GitHub usato per clonarlo deve avere accesso.
+Questa guida parte da un PC Windows senza una copia del progetto. Il repository è pubblico. L’eseguibile portatile è in `releases/`; l’installer generato dalla build corrente si scarica come artefatto `INTERLUDE-Windows-x64` dalla scheda Actions di GitHub, dopo un’esecuzione riuscita di **Windows desktop build**.
 
 ## 1. Installa gli strumenti
 
@@ -34,7 +34,7 @@ cd LightChat
 git status
 ```
 
-Se GitHub nega l’accesso, verifica di usare un account autorizzato al repository privato. Se la cartella esiste già, aprila e usa `git pull` dopo aver controllato `git status`.
+Se la cartella esiste già, aprila e usa `git pull` dopo aver controllato `git status`. Per avviare subito l’app senza installazione, usa `releases/interlude-windows-x64.exe` e assicurati che Microsoft Edge WebView2 Runtime sia presente.
 
 ## 3. Avvia il server locale
 
@@ -68,7 +68,7 @@ cd client
 cargo tauri dev
 ```
 
-Il primo avvio Rust può richiedere diversi minuti. Per un eseguibile autonomo utile a due istanze, dalla cartella `client`:
+Il primo avvio Rust può richiedere diversi minuti. Per avviare il client dagli strumenti di sviluppo, dalla cartella `client`:
 
 ```powershell
 npm.cmd --prefix frontend run build
@@ -76,7 +76,7 @@ cd src-tauri
 cargo build --locked --features tauri/custom-protocol
 ```
 
-L’eseguibile è `client\src-tauri\target\debug\lightchat.exe` rispetto alla radice. Per la versione ottimizzata aggiungi `--release` al comando di build e cerca in `target\release\`.
+L’eseguibile è `client\src-tauri\target\debug\interlude.exe` rispetto alla radice. Per la versione ottimizzata aggiungi `--release` al comando di build e cerca in `target\release\`.
 
 ### Release e installer Windows
 
@@ -95,14 +95,14 @@ cargo tauri build --ci --bundles nsis -- --locked
 
 La variabile vale per la sessione PowerShell corrente; non aggiungere al repository percorsi specifici del PC.
 
-Per generare anche `LightChat-Setup.exe`, installa Inno Setup dal [sito ufficiale](https://jrsoftware.org/inno-setup/downloads). Lo script usa `client\src-tauri\target\release\lightchat.exe` e `MicrosoftEdgeWebView2Setup.exe` nella stessa cartella. Se il bootstrapper manca, scaricalo dalla [pagina ufficiale Microsoft WebView2](https://go.microsoft.com/fwlink/p/?LinkId=2124703), salvalo come `client\src-tauri\target\release\MicrosoftEdgeWebView2Setup.exe` e verifica la firma digitale Microsoft. Dalla cartella `client` compila lo script:
+Per compilare una variante facoltativa `INTERLUDE-Inno-Setup.exe` con Inno Setup, installa Inno Setup dal [sito ufficiale](https://jrsoftware.org/inno-setup/downloads). Lo script usa `client\src-tauri\target\release\interlude.exe` e `MicrosoftEdgeWebView2Setup.exe` nella stessa cartella. Se il bootstrapper manca, scaricalo dalla [pagina ufficiale Microsoft WebView2](https://go.microsoft.com/fwlink/p/?LinkId=2124703), salvalo come `client\src-tauri\target\release\MicrosoftEdgeWebView2Setup.exe` e verifica la firma digitale Microsoft. Dalla cartella `client` compila lo script:
 
 ```powershell
 $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'
 & $iscc ..\installer\LightChat.iss
 ```
 
-L’installer Inno Setup viene creato in `client\src-tauri\target\release\bundle\inno\LightChat-Setup.exe`. Inno Setup 7 segnala che l’uso commerciale richiede una licenza appropriata: verifica i termini prima di distribuire commercialmente.
+L’installer Inno Setup viene creato in `client\src-tauri\target\release\bundle\inno\INTERLUDE-Inno-Setup.exe`. Inno Setup 7 segnala che l’uso commerciale richiede una licenza appropriata: verifica i termini prima di distribuire commercialmente.
 
 ## 5. Verifica
 

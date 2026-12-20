@@ -1,8 +1,8 @@
 [package]
-name = "lightchat"
+name = "interlude"
 version = "0.1.0"
 edition = "2021"
-description = "LightChat - client desktop leggero per voice/video chat (M1: voice 1:1)"
+description = "INTERLUDE - client desktop per chat, voce e spazi condivisi"
 build = "build.rs"
 
 [build-dependencies]

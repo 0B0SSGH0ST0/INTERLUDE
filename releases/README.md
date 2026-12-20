@@ -1,9 +1,15 @@
-# Build Windows corrente
+# INTERLUDE — distribuzione Windows x64
 
-`lightchat-windows-x64.exe` è l'app desktop Windows x64 compilata dal commit `bc02011` il 20 dicembre 2026.
+## Eseguibile portatile
 
-SHA-256: `6A1A603D0C657D32FC53291859B24E13220FF6DD796CDE367E9466F3C9CAA1A1`
+- [interlude-windows-x64.exe](interlude-windows-x64.exe) — eseguibile portatile; richiede Microsoft Edge WebView2 Runtime già presente.
 
-Per avviarla serve Microsoft Edge WebView2 Runtime. La connessione alle chat online richiede anche un'istanza API/LiveKit configurata.
+Build generata il 20 dicembre 2026 dal codice aggiornato INTERLUDE con Rust release e Tauri 2.
 
-I file `LightChat-Setup.exe` e `LightChat_0.1.0_x64-setup.exe` sono installer precedenti, creati il 19 dicembre 2026, e non corrispondono al commit corrente. La rigenerazione dell'installer si è fermata con errore di rilocazione DLL in `makensis`; per provare le modifiche correnti usa `lightchat-windows-x64.exe`.
+SHA-256 app portatile: `CE21F3B4F7263FC8DF39338AAE3C015C8B3AB80B33791087D4D6F1AFE3CA7171`
+
+## Installer
+
+La build locale dell'installer NSIS è bloccata da Windows con `ERROR_ILLEGAL_DLL_RELOCATION` quando avvia `makensis.exe`. La workflow GitHub Actions [.github/workflows/windows-desktop.yml](../.github/workflows/windows-desktop.yml) compila l'installer su un runner Windows e pubblica l'artefatto `INTERLUDE-Windows-x64` nella pagina Actions del repository.
+
+Per chat tra PC diversi servono l'API online e un endpoint LiveKit configurati, come descritto in [README_BETA_ONLINE.md](../README_BETA_ONLINE.md).

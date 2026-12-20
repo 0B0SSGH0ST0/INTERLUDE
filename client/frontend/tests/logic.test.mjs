@@ -32,6 +32,24 @@ test("chat errors identify a problem type and actionable next step", () => {
   assert.match(logic.describeChatError("errore sconosciuto").action, /condividi i dettagli/);
 });
 
+test("direct-chat identity survives app restarts and reports unavailable storage", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const first = logic.getOrCreateClientIdentity(storage, () => "first-id");
+  const reopened = logic.getOrCreateClientIdentity(storage, () => "new-id");
+  assert.deepEqual(first, { identity: "lc-first-id", persisted: true });
+  assert.deepEqual(reopened, first);
+
+  const unavailable = logic.getOrCreateClientIdentity({
+    getItem: () => null,
+    setItem: () => { throw new Error("storage disabled"); },
+  }, () => "temporary-id");
+  assert.deepEqual(unavailable, { identity: "lc-temporary-id", persisted: false });
+});
+
 test("reaction toggles one user without removing other users", () => {
   const first = logic.toggleReaction([], "👍", "a");
   const second = logic.toggleReaction(first, "👍", "b");

@@ -11,9 +11,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
-use sha2::{Digest, Sha256};
 use protocol::{ChatEvent, DirectoryEvent};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::types::Json as SqlJson;
 use sqlx::Row;
@@ -287,11 +287,42 @@ fn digest(value: &str) -> Vec<u8> {
     Sha256::digest(value.as_bytes()).to_vec()
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_room_requires_one_of_its_member_credentials() {
+        let owner = digest("owner-private-token");
+        let peer = digest("peer-private-token");
+
+        assert!(matches_direct_credential(
+            "owner-private-token",
+            &owner,
+            Some(&peer),
+        ));
+        assert!(matches_direct_credential(
+            "peer-private-token",
+            &owner,
+            Some(&peer),
+        ));
+        assert!(!matches_direct_credential(
+            "outsider-token",
+            &owner,
+            Some(&peer),
+        ));
+        assert!(!matches_direct_credential(
+            "peer-private-token",
+            &owner,
+            None,
+        ));
+    }
+}
+
 async fn authorize_direct_room(
     state: &AppState,
     headers: &HeaderMap,
     room: &str,
-    identity: &str,
 ) -> Result<(), ApiError> {
     if !room.starts_with("dm-") {
         return Ok(());
@@ -303,13 +334,8 @@ async fn authorize_direct_room(
             status: StatusCode::FORBIDDEN,
             message: "questa chat privata richiede il suo invito personale".into(),
         })?;
-    let member = headers
-        .get("x-lightchat-member")
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or(identity);
     let row = sqlx::query(
-        "SELECT owner_identity, owner_token_hash, peer_identity, peer_token_hash FROM lightchat_direct_rooms WHERE room_id = $1",
+        "SELECT owner_token_hash, peer_token_hash FROM lightchat_direct_rooms WHERE room_id = $1",
     )
     .bind(room)
     .fetch_optional(&state.pool)
@@ -319,17 +345,11 @@ async fn authorize_direct_room(
         status: StatusCode::NOT_FOUND,
         message: "chat privata inesistente o rimossa".into(),
     })?;
-    let owner_identity: String = row.try_get("owner_identity").map_err(ApiError::internal)?;
-    let owner_hash: Vec<u8> = row.try_get("owner_token_hash").map_err(ApiError::internal)?;
-    let peer_identity: Option<String> = row.try_get("peer_identity").map_err(ApiError::internal)?;
+    let owner_hash: Vec<u8> = row
+        .try_get("owner_token_hash")
+        .map_err(ApiError::internal)?;
     let peer_hash: Option<Vec<u8>> = row.try_get("peer_token_hash").map_err(ApiError::internal)?;
-    let supplied_hash = digest(token);
-    let owner_ok = member == owner_identity && constant_time_eq(&supplied_hash, &owner_hash);
-    let peer_ok = peer_identity.as_deref() == Some(member)
-        && peer_hash
-            .as_deref()
-            .is_some_and(|expected| constant_time_eq(&supplied_hash, expected));
-    if owner_ok || peer_ok {
+    if matches_direct_credential(token, &owner_hash, peer_hash.as_deref()) {
         Ok(())
     } else {
         Err(ApiError {
@@ -337,6 +357,16 @@ async fn authorize_direct_room(
             message: "non sei uno dei due partecipanti autorizzati a questa chat".into(),
         })
     }
+}
+
+fn matches_direct_credential(token: &str, owner_hash: &[u8], peer_hash: Option<&[u8]>) -> bool {
+    // The per-member random credential is authoritative; local client identities can change.
+    let supplied_hash = digest(token);
+    let owner_matches = constant_time_eq(&supplied_hash, owner_hash);
+    let peer_matches = peer_hash
+        .map(|expected| constant_time_eq(&supplied_hash, expected))
+        .unwrap_or(false);
+    owner_matches | peer_matches
 }
 
 async fn create_direct_room(
@@ -486,13 +516,7 @@ async fn issue_token(
             });
         }
     }
-    authorize_direct_room(
-        &state,
-        &headers,
-        &request.room,
-        request.member_identity.as_deref().unwrap_or(&request.identity),
-    )
-    .await?;
+    authorize_direct_room(&state, &headers, &request.room).await?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(ApiError::internal)?
@@ -535,7 +559,7 @@ async fn snapshot(
     if query.room.trim().is_empty() || query.room.len() > 128 {
         return Err(ApiError::bad_request("room non valida"));
     }
-    authorize_direct_room(&state, &headers, &query.room, "").await?;
+    authorize_direct_room(&state, &headers, &query.room).await?;
     let row = sqlx::query("SELECT state FROM lightchat_state WHERE singleton = TRUE")
         .fetch_one(&state.pool)
         .await
@@ -570,7 +594,7 @@ async fn mutate(
     if request.room.len() > 128 {
         return Err(ApiError::bad_request("room non valida"));
     }
-    authorize_direct_room(&state, &headers, &request.room, "").await?;
+    authorize_direct_room(&state, &headers, &request.room).await?;
     if request.room.starts_with("dm-") && request.directory.is_some() {
         return Err(ApiError::bad_request("una chat privata non contiene una directory condivisa"));
     }

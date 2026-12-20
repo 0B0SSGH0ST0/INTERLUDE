@@ -1,4 +1,4 @@
-//! LightChat - client desktop (Tauri 2). M1: voice call 1:1 via LiveKit locale.
+//! INTERLUDE - client desktop (Tauri 2). Voice calls use LiveKit.
 //!
 //! # Stima risorse complessive (stime, da misurare sul target reale)
 //!
@@ -614,7 +614,7 @@ fn run() -> Result<(), String> {
 
 fn main() {
     if let Err(e) = run() {
-        eprintln!("LightChat: {e}");
+        eprintln!("INTERLUDE: {e}");
         std::process::exit(1);
     }
 }

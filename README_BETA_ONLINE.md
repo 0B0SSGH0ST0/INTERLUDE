@@ -1,6 +1,6 @@
-# LightChat beta online per due tester
+# INTERLUDE beta online per due tester
 
-Questa guida usa LiveKit Cloud per audio/video in tempo reale e l'API LightChat
+Questa guida usa LiveKit Cloud per audio/video in tempo reale e l'API di INTERLUDE
 con PostgreSQL per server, canali, messaggi, thread, reazioni e inviti. I dati
 restano sul database anche quando entrambi i client sono chiusi. Non avviare
 servizi a pagamento senza averne prima verificato costi e limiti nel proprio
@@ -113,7 +113,7 @@ ripristino.
    docker logs --tail 100 lightchat-api
    ```
 
-3. Installare LightChat su ciascun PC, aprire **Impostazioni → Connessione**,
+3. Installare INTERLUDE su ciascun PC, aprire **Impostazioni → Connessione**,
    compilare l'indirizzo API (es. `https://chat.example.it`) e lo stesso codice
    di accesso generato sul VPS, quindi selezionare **Applica archivio online**.
    Lasciare vuoto l'indirizzo LiveKit personalizzato: in modalità online il
@@ -142,16 +142,17 @@ cargo build --release --locked --features tauri/custom-protocol
 cargo tauri build --ci --bundles nsis --features tauri/custom-protocol -- --locked
 ```
 
-L'eseguibile viene generato come `C:\lctarget\release\lightchat.exe`.
+L'eseguibile viene generato come `C:\lctarget\release\interlude.exe`.
 L'installer Tauri NSIS è generato sotto
-`C:\lctarget\release\bundle\nsis\`. Rinominare la versione risultante in
-`LightChat-Setup.exe` per distribuirla:
+`C:\lctarget\release\bundle\nsis\` con un nome simile a
+`INTERLUDE_0.1.0_x64-setup.exe`. Copiare l'installer e l'app portatile nella
+cartella `releases`:
 
 ```powershell
 $installer = Get-ChildItem 'C:\lctarget\release\bundle\nsis' -Filter '*setup.exe' |
-  Where-Object { $_.Name -ne 'LightChat-Setup.exe' } |
   Select-Object -First 1
-Copy-Item $installer.FullName 'C:\lctarget\release\bundle\nsis\LightChat-Setup.exe'
+Copy-Item $installer.FullName '.\releases\INTERLUDE-Setup.exe' -Force
+Copy-Item 'C:\lctarget\release\interlude.exe' '.\releases\interlude-windows-x64.exe' -Force
 ```
 
 La creazione richiede la toolchain
@@ -162,9 +163,9 @@ il bootstrapper WebView2, che può scaricare il runtime se non è già presente.
 Condividere con l'amico l'installer e il codice di accesso tramite un canale
 privato; non inviare API secret LiveKit o credenziali PostgreSQL.
 
-### Installer Inno Setup pubblicato nella cartella `releases`
+### Variante facoltativa Inno Setup
 
-In alternativa al bundle NSIS, il repository include `installer/LightChat.iss`.
+Per ottenere l’installer NSIS della build corrente, scarica l’artefatto `INTERLUDE-Windows-x64` dall’ultima esecuzione riuscita di **Windows desktop build** nella scheda Actions di GitHub. Per compilare una variante locale facoltativa, il repository include `installer/LightChat.iss`.
 Dopo aver installato Inno Setup 6 sul PC di build, eseguire dalla root del
 repository in PowerShell:
 
@@ -182,17 +183,17 @@ $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 if (-not $iscc) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
 & $iscc ".\installer\LightChat.iss"
 if ($LASTEXITCODE -ne 0) { throw "Compilazione Inno Setup non riuscita" }
-Copy-Item ".\client\src-tauri\target\release\bundle\inno\LightChat-Setup.exe" `
-  ".\releases\LightChat-Setup.exe" -Force
+Copy-Item ".\client\src-tauri\target\release\bundle\inno\INTERLUDE-Inno-Setup.exe" `
+  ".\releases\INTERLUDE-Inno-Setup.exe" -Force
 ```
 
-Il pacchetto contiene `lightchat.exe` (frontend Tauri incorporato) e il
+Il pacchetto contiene `interlude.exe` (frontend Tauri incorporato) e il
 bootstrapper WebView2 firmato Microsoft. L'installer non è firmato dal progetto:
 Windows SmartScreen potrebbe mostrare un avviso al primo download.
 
 ## 6. Prima chiamata e invito
 
-1. Entrambi installano LightChat, impostano API URL e codice condiviso.
+1. Entrambi installano INTERLUDE, impostano API URL e codice condiviso.
 2. Il primo crea un server; crea/verifica almeno un canale testuale e uno
    vocale. Gli identificativi sono UUID stabili e server con lo stesso nome
    restano distinti.
@@ -205,6 +206,14 @@ Windows SmartScreen potrebbe mostrare un avviso al primo download.
 6. Chiudere entrambe le app, riaprirle e verificare server, messaggi, reazioni
    e risposte. Il backend conserva al massimo 100.000 messaggi per canale;
    l'interfaccia carica fino agli ultimi 300.
+7. Per una conversazione privata, aprire **Nuova chat privata**, inserire un
+   nome visualizzato e inviare l'invito generato direttamente al proprio
+   amico. L'invito è monouso: solo i due client che possiedono le rispettive
+   credenziali casuali possono leggere o scrivere nella stanza; il codice
+   condiviso del server da solo non dà accesso alle chat private. Non
+   pubblicare l'invito o copiare i dati locali dell'app: le credenziali private
+   sono conservate sul dispositivo e non esiste ancora un recupero account se
+   si cancella la cache o si cambia PC.
 
 ## 7. Errori comuni
 

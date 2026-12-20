@@ -1,0 +1,58 @@
+name: Windows desktop build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "client/**"
+      - "installer/**"
+      - "releases/**"
+      - ".github/workflows/windows-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build INTERLUDE for Windows x64
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/frontend/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version 2.13.1 --locked
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix client/frontend
+
+      - name: Check frontend
+        run: npm --prefix client/frontend run check
+
+      - name: Build Windows installer and app
+        working-directory: client/src-tauri
+        run: cargo tauri build --ci --bundles nsis -- --locked
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: INTERLUDE-Windows-x64
+          path: |
+            client/src-tauri/target/release/interlude.exe
+            client/src-tauri/target/release/bundle/nsis/*setup.exe
+          if-no-files-found: error
+          retention-days: 30

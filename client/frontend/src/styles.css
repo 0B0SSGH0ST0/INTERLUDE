@@ -89,8 +89,8 @@
   /* Warm ink, paper and citron give LightChat its own visual language. */
   color-scheme: dark;
   --radius: 0.65rem;
-  --user-accent: #d7ed78;
-  --user-accent-foreground: #252916;
+  --user-accent: #b58aff;
+  --user-accent-foreground: #1c1028;
   --background: #12130f;
   --foreground: #f2f0e9;
   --card: #1b1d17;
@@ -292,6 +292,19 @@
     flex: 0 0 160px;
     align-items: center;
     gap: 10px;
+  }
+  .lc-brand-wordmark {
+    display: block;
+    width: 148px;
+    height: auto;
+    max-height: 34px;
+    border-radius: 4px;
+    background: #000;
+    object-fit: contain;
+    padding: 3px 5px;
+  }
+  .lc-brand-mark {
+    display: none;
   }
   .lc-brand-icon {
     display: grid;
@@ -857,6 +870,9 @@
       width: 112px;
       flex-basis: 112px;
     }
+    .lc-brand-wordmark {
+      width: 102px;
+    }
     .lc-space-picker {
       width: 170px;
       min-width: 145px;
@@ -909,6 +925,17 @@
     .lc-brand {
       width: 40px;
       flex-basis: 40px;
+      justify-content: center;
+    }
+    .lc-brand-wordmark {
+      display: none;
+    }
+    .lc-brand-mark {
+      display: block;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      object-fit: contain;
     }
     .lc-brand-copy,
     .lc-topbar-rule,

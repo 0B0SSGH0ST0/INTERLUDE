@@ -16,7 +16,7 @@ type MenuState = {
   inDialog: boolean;
 };
 
-/** Replaces the WebView's page menu with actions for the current LightChat item. */
+/** Replaces the WebView's page menu with actions for the current INTERLUDE item. */
 export function AppContextMenu() {
   const { server, voiceChannelId, selectChannel, leaveVoice, toggleChannelMuted, openSettings, toast } = useLightChat();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -128,7 +128,7 @@ export function AppContextMenu() {
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Azioni LightChat"
+      aria-label="Azioni INTERLUDE"
       className="fixed z-[10000] w-56 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
       style={{ left: position.left, top: position.top, pointerEvents: "auto" }}
       onContextMenu={(event) => event.preventDefault()}

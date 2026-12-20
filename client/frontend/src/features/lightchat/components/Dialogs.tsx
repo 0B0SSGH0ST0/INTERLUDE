@@ -235,7 +235,7 @@ function InviteBody() {
             aria-label="Incolla link di invito"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="lightchat://invite/…"
+            placeholder="interlude://invite/…"
             className={inputClass}
           />
           <button
@@ -286,13 +286,14 @@ function InviteBody() {
 }
 
 function DirectMessageBody() {
-  const { createDirectConversation, acceptDirectConversation, settings, openSettings, toast, setDialog } = useLightChat();
+  const { createDirectConversation, acceptDirectConversation, settings, openSettings, toast, setDialog, desktopAvailable } = useLightChat();
   const [peerName, setPeerName] = useState("");
   const [invite, setInvite] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const configured = Boolean(settings.apiUrl.trim() && settings.accessCode.trim());
+  const canUseDirectChat = configured && desktopAvailable;
 
   const create = async () => {
     setBusy(true);
@@ -320,12 +321,29 @@ function DirectMessageBody() {
     }
   };
 
+  const copyInvite = () => {
+    if (!inviteCode) return;
+    if (!navigator.clipboard?.writeText) {
+      toast("Copia non disponibile", "Seleziona e copia il link manualmente.", "error");
+      return;
+    }
+    void navigator.clipboard.writeText(inviteCode).then(
+      () => toast("Invito copiato", "Incollalo al tuo amico.", "success"),
+      () => toast("Copia non riuscita", "Seleziona e copia il link manualmente.", "error"),
+    );
+  };
+
   return (
     <div className="space-y-5">
       <p className="text-sm text-muted-foreground">
         Crea una conversazione riservata a due persone. L&apos;invito si usa una sola volta; il server rifiuta il terzo partecipante.
       </p>
-      {!configured && (
+      {!desktopAvailable && (
+        <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">
+          Le chat private richiedono l&apos;app INTERLUDE per Windows; l&apos;anteprima nel browser non può collegarsi al server.
+        </p>
+      )}
+      {desktopAvailable && !configured && (
         <div className="rounded-md border border-border bg-surface p-3 text-sm">
           <p>Per collegare due PC devi prima configurare l&apos;API online.</p>
           <button type="button" className="mt-2 font-medium text-primary underline" onClick={() => openSettings("connection")}>
@@ -335,7 +353,7 @@ function DirectMessageBody() {
       )}
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">Nuova chat</h3>
-        <label htmlFor="direct-friend-name" className={labelClass}>Nome del tuo amico</label>
+        <label htmlFor="direct-friend-name" className={labelClass}>Nome visualizzato del tuo amico</label>
         <div className="flex gap-2">
           <input
             id="direct-friend-name"
@@ -345,7 +363,7 @@ function DirectMessageBody() {
             placeholder="Es. Luca"
             className={inputClass}
           />
-          <button type="button" className={btnPrimary} disabled={!configured || busy || !peerName.trim()} onClick={() => void create()}>
+          <button type="button" className={btnPrimary} disabled={!canUseDirectChat || busy || !peerName.trim()} onClick={() => void create()}>
             Crea invito
           </button>
         </div>
@@ -356,10 +374,7 @@ function DirectMessageBody() {
             <button
               type="button"
               className={btnGhost}
-              onClick={() => void navigator.clipboard?.writeText(inviteCode).then(
-                () => toast("Invito copiato", "Incollalo al tuo amico.", "success"),
-                () => toast("Copia non riuscita", "Seleziona e copia il link manualmente.", "error"),
-              )}
+              onClick={copyInvite}
             >
               Copia invito
             </button>
@@ -373,10 +388,10 @@ function DirectMessageBody() {
           id="direct-invite"
           value={invite}
           onChange={(event) => setInvite(event.target.value)}
-          placeholder="lightchat://dm/..."
+          placeholder="interlude://dm/..."
           className={`${inputClass} min-h-16 resize-y`}
         />
-        <button type="button" className={btnPrimary} disabled={!configured || busy || !invite.trim()} onClick={() => void accept()}>
+        <button type="button" className={btnPrimary} disabled={!canUseDirectChat || busy || !invite.trim()} onClick={() => void accept()}>
           Entra nella chat
         </button>
       </div>
@@ -466,8 +481,8 @@ function SettingsBody() {
             {voiceChannelId && <p className="text-xs text-muted-foreground">Esci dalla chiamata per ripristinare anche le impostazioni di connessione.</p>}
           </section>
           <section className="rounded-lg border border-input p-4">
-            <h3 className="font-semibold">Informazioni su LightChat</h3>
-            <p className="mt-1 text-sm text-muted-foreground">LightChat Desktop · versione 0.1.0</p>
+            <h3 className="font-semibold">Informazioni su INTERLUDE</h3>
+            <p className="mt-1 text-sm text-muted-foreground">INTERLUDE Desktop · versione 0.1.0</p>
             <p className="text-xs text-muted-foreground">Client Tauri, interfaccia React e servizi vocali LiveKit.</p>
           </section>
         </div>
@@ -503,7 +518,7 @@ function SettingsBody() {
       {settingsTab === "connection" && (
         <div className="space-y-3">
           <div className="space-y-2 rounded-md border border-input p-3">
-            <p className={labelClass}>Archivio online LightChat</p>
+            <p className={labelClass}>Archivio online INTERLUDE</p>
             <label htmlFor="settings-api-url" className="text-sm text-muted-foreground">Indirizzo API HTTPS</label>
             <input
               id="settings-api-url"

@@ -2,7 +2,7 @@ import type { Message, Mode, Reaction, ShareFps, Theme } from "./types";
 
 /** Describes a voice connection failure in terms of the next action available to the user. */
 export function describeVoiceError(details: string, configured: boolean): string {
-  if (details === "desktop") return "Apri LightChat installato su Windows per usare il microfono.";
+  if (details === "desktop") return "Apri INTERLUDE installato su Windows per usare il microfono.";
   if (/microfon|microphone|cpal|audio device|input device|output device|dispositivo di (input|output) audio|configurazione audio|stream audio|wasapi/i.test(details)) {
     return "Controlla che microfono e uscita audio siano disponibili, poi riprova.";
   }
@@ -16,7 +16,7 @@ export function describeVoiceError(details: string, configured: boolean): string
     return "L'indirizzo del server non è valido. Nelle impostazioni usa un indirizzo ws:// o wss://.";
   }
   if (!configured) {
-    return "LightChat cerca un server sul tuo PC. Per chiamare gli amici configura il server condiviso nelle impostazioni.";
+    return "INTERLUDE cerca un server sul tuo PC. Per chiamare gli amici configura il server condiviso nelle impostazioni.";
   }
   return "Impossibile entrare nel vocale. Controlla la connessione al server e riprova.";
 }
@@ -38,7 +38,7 @@ export function describeChatError(details: string): { title: string; action: str
   if (/API online non raggiungibile|servizio online non raggiungibile|archivio online non raggiungibile|timeout|scaduta/i.test(details)) {
     return {
       title: "Server non raggiungibile",
-      action: "Controlla la connessione Internet, l'indirizzo del server e che i servizi LightChat e LiveKit siano attivi.",
+      action: "Controlla la connessione Internet, l'indirizzo del server e che i servizi INTERLUDE e LiveKit siano attivi.",
     };
   }
   if (/livekit|connessione a .*fallita|serverurl/i.test(details)) {
@@ -49,8 +49,30 @@ export function describeChatError(details: string): { title: string; action: str
   }
   return {
     title: "Errore di connessione",
-    action: "Verifica la connessione e le impostazioni del server. Se il problema continua, condividi i dettagli con chi gestisce LightChat.",
+    action: "Verifica la connessione e le impostazioni del server. Se il problema continua, condividi i dettagli con chi gestisce INTERLUDE.",
   };
+}
+
+export function getOrCreateClientIdentity(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  createId: () => string,
+): { identity: string; persisted: boolean } {
+  let saved: string | null = null;
+  try {
+    saved = storage.getItem("lc-identity");
+  } catch {
+    // Keep the rest of the client usable when browser storage is unavailable.
+  }
+  if (saved && /^lc-[a-zA-Z0-9-]{1,125}$/.test(saved)) {
+    return { identity: saved, persisted: true };
+  }
+  const identity = `lc-${createId()}`;
+  try {
+    storage.setItem("lc-identity", identity);
+    return { identity, persisted: true };
+  } catch {
+    return { identity, persisted: false };
+  }
 }
 
 /** Adds the user's reaction, or removes it when they already reacted with that emoji. */

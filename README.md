@@ -1,8 +1,15 @@
-# LightChat
+# INTERLUDE
 
-LightChat è un client desktop Windows per chat e chiamate vocali, realizzato con Tauri 2, Rust, React e LiveKit. L’API con PostgreSQL conserva i dati condivisi nella modalità online.
+INTERLUDE è un client desktop Windows per chat e chiamate vocali, realizzato con Tauri 2, Rust, React e LiveKit. L’API con PostgreSQL conserva i dati condivisi nella modalità online.
 
 Il centro impostazioni include tema scuro/chiaro, colore principale personalizzabile e preferenze locali persistenti. Il ripristino delle impostazioni non elimina profilo, server o messaggi.
+
+## Download Windows
+
+- [Scarica l’eseguibile portatile](releases/interlude-windows-x64.exe)
+- [Hash e requisiti](releases/README.md)
+
+L’installer aggiornato viene generato dalla workflow GitHub Actions **Windows desktop build**. Apri la scheda [Actions](https://github.com/0B0SSGH0ST0/LightChat/actions), seleziona l’ultima esecuzione riuscita e scarica l’artefatto `INTERLUDE-Windows-x64`. L’eseguibile portatile qui sopra è già disponibile nel repository.
 
 ## Guide
 

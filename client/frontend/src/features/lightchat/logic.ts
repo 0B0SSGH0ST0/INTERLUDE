@@ -3,11 +3,23 @@ import type { Message, Mode, Reaction, ShareFps, Theme } from "./types";
 /** Describes a voice connection failure in terms of the next action available to the user. */
 export function describeVoiceError(details: string, configured: boolean): string {
   if (details === "desktop") return "Apri INTERLUDE installato su Windows per usare il microfono.";
+  if (/permission denied|access denied|access is denied|microphone access|privacy.*microphone|permesso.*microfon|accesso.*microfon/i.test(details)) {
+    return "Windows ha negato l'accesso al microfono. In Impostazioni > Privacy e sicurezza > Microfono, consenti l'accesso alle app desktop, poi riavvia la chiamata.";
+  }
+  if (/chat privata.*(invito|partecipanti)|room.*(unauthorized|forbidden)|non sei uno dei due partecipanti/i.test(details)) {
+    return "Questa chat privata o stanza non autorizza il tuo invito. Verifica di aver accettato l'invito personale corretto e che la stanza sia ancora attiva.";
+  }
+  if (/\b403\b|forbidden|accesso negato|non autorizzat/i.test(details)) {
+    return "Il server ha rifiutato l'accesso alla stanza. Verifica l'invito e che il server LiveKit/API sia configurato per questa room.";
+  }
   if (/microfon|microphone|cpal|audio device|input device|output device|dispositivo di (input|output) audio|configurazione audio|stream audio|wasapi/i.test(details)) {
     return "Controlla che microfono e uscita audio siano disponibili, poi riprova.";
   }
-  if (/codice di accesso non valido|401|unauthorized/i.test(details)) {
+  if (/codice di accesso non valido|API online.*(?:401|unauthorized)/i.test(details)) {
     return "Il codice di accesso al servizio online non è valido. Verificalo nelle impostazioni di connessione.";
+  }
+  if (/API online.*\b(?:500|502|503|504)\b|bad gateway|gateway timeout|upstream connect error/i.test(details)) {
+    return "Il server online è raggiungibile, ma il servizio INTERLUDE non risponde correttamente. Riprova tra poco o avvisa chi gestisce il server.";
   }
   if (/API online non raggiungibile|servizio online non raggiungibile|archivio online non raggiungibile/i.test(details)) {
     return "Il servizio online non risponde. Controlla l'indirizzo API e che il server sia avviato.";
@@ -23,16 +35,34 @@ export function describeVoiceError(details: string, configured: boolean): string
 
 /** Turns connection errors into a problem type and a concrete next step. */
 export function describeChatError(details: string): { title: string; action: string } {
-  if (/codice di accesso non valido|401|unauthorized/i.test(details)) {
+  if (/codice di accesso non valido|API online.*(?:401|unauthorized)/i.test(details)) {
     return {
       title: "Codice di accesso non valido",
       action: "Apri Impostazioni > Connessione e verifica il codice di accesso fornito dall'amministratore.",
+    };
+  }
+  if (/chat privata.*(invito|inesistente|rimossa)|non sei uno dei due partecipanti|invito scaduto|codice invito errato|già il suo secondo partecipante/i.test(details)) {
+    return {
+      title: "Invito o chat privata non autorizzati",
+      action: "Usa l'invito personale ricevuto dal tuo amico. Se è già stato usato o la chat non esiste più, chiedi al proprietario di crearne uno nuovo.",
+    };
+  }
+  if (/\b403\b|forbidden|room.*(?:denied|unauthorized)|accesso negato|non autorizzat/i.test(details)) {
+    return {
+      title: "Accesso alla stanza rifiutato",
+      action: "Verifica di usare l'invito corretto e che la room esista sul server configurato. Per i DM, accetta l'invito personale sul dispositivo corrente.",
     };
   }
   if (/configura sia l'indirizzo API|codice di accesso deve contenere|serverUrl non valido|parametri di connessione non validi/i.test(details)) {
     return {
       title: "Configurazione incompleta o non valida",
       action: "Apri Impostazioni > Connessione e controlla indirizzo LiveKit, indirizzo API e codice di accesso.",
+    };
+  }
+  if (/API online.*\b(?:500|502|503|504)\b|bad gateway|gateway timeout|upstream connect error/i.test(details)) {
+    return {
+      title: "Servizio online temporaneamente indisponibile",
+      action: "Il server HTTPS risponde, ma l'API o uno dei servizi interni non è pronto. Riprova tra poco e segnala l'ora dell'errore a chi gestisce INTERLUDE.",
     };
   }
   if (/API online non raggiungibile|servizio online non raggiungibile|archivio online non raggiungibile|timeout|scaduta/i.test(details)) {

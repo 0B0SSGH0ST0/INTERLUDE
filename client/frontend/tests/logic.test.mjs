@@ -16,7 +16,11 @@ test("voice errors explain desktop, audio and server failures", () => {
   assert.match(logic.describeVoiceError("connection timeout", false), /server sul tuo PC/);
   assert.match(logic.describeVoiceError("connection timeout", true), /connessione al server/);
   assert.match(logic.describeVoiceError("API online (401): codice di accesso non valido", true), /codice di accesso/);
+  assert.match(logic.describeVoiceError("API online: richiesta rifiutata (502)", true), /servizio INTERLUDE non risponde/);
   assert.match(logic.describeVoiceError("API online non raggiungibile", true), /indirizzo API/);
+  assert.match(logic.describeVoiceError("audio input: Access denied", true), /Privacy e sicurezza.*Microfono/);
+  assert.match(logic.describeVoiceError("la chat privata accetta solo il tuo invito personale", true), /invito personale/);
+  assert.match(logic.describeVoiceError("LiveKit 403 Forbidden", true), /server ha rifiutato/);
 });
 
 test("chat errors identify a problem type and actionable next step", () => {
@@ -28,7 +32,10 @@ test("chat errors identify a problem type and actionable next step", () => {
     },
   );
   assert.match(logic.describeChatError("connessione scaduta").title, /Server non raggiungibile/);
+  assert.match(logic.describeChatError("API online: richiesta rifiutata (502)").title, /temporaneamente indisponibile/);
   assert.match(logic.describeChatError("connessione a LiveKit fallita").title, /LiveKit/);
+  assert.match(logic.describeChatError("codice invito errato o già utilizzato").title, /invito|chat privata/i);
+  assert.match(logic.describeChatError("LiveKit 403 Forbidden").title, /stanza rifiutato/);
   assert.match(logic.describeChatError("errore sconosciuto").action, /condividi i dettagli/);
 });
 

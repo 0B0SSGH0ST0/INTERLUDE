@@ -1,4 +1,4 @@
-import { AppWindow, Check, MessageCircle, Mic, Monitor } from "lucide-react";
+import { AppWindow, MessageCircle, Mic, Monitor } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
@@ -17,7 +17,7 @@ import { AVATAR_COLORS } from "../data";
 import { normalizeServerUrl, normalizeShareFps, shareQuality, slugifyChannel } from "../logic";
 import { inviteToLink, useLightChat } from "../store";
 import type { ChannelKind, DialogName, SettingsTab, ShareSourceInfo, Status } from "../types";
-import { Avatar, btnGhost, btnPrimary, inputClass, labelClass, statusLabel } from "./ui";
+import { Avatar, btnGhost, btnPrimary, ColorPicker, inputClass, labelClass, statusLabel } from "./ui";
 
 type Desktop = { core: { invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> } };
 const desktop = () => (window as unknown as { __TAURI__?: Desktop }).__TAURI__;
@@ -53,30 +53,6 @@ function Modal({
         {children}
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Colore" className="flex gap-2">
-      {AVATAR_COLORS.map((c, i) => (
-        <button
-          key={c}
-          type="button"
-          role="radio"
-          aria-checked={value === c}
-          aria-label={`Colore ${i + 1}`}
-          onClick={() => onChange(c)}
-          className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-full text-primary-foreground",
-            value === c && "ring-2 ring-foreground ring-offset-2 ring-offset-popover",
-          )}
-          style={{ background: c }}
-        >
-          {value === c && <Check className="h-4 w-4" aria-hidden="true" />}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -402,7 +378,7 @@ function DirectMessageBody() {
 }
 
 function SettingsBody() {
-  const { mode, setMode, game, toggleGame, setDialog, settings, patchSettings, resetSettings, devices, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
+  const { mode, setMode, game, toggleGame, setDialog, settings, patchSettings, resetSettings, devices, deviceError, inputLevel, voiceChannelId, settingsTab, setSettingsTab } =
     useLightChat();
   const [serverUrlDraft, setServerUrlDraft] = useState(settings.serverUrl);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -591,6 +567,7 @@ function SettingsBody() {
       {settingsTab === "audio" && <>
       <div className="space-y-2">
         <p className={labelClass}>Dispositivi</p>
+        {deviceError && <p role="alert" className="text-sm text-destructive">Elenco dispositivi audio non disponibile: {deviceError}</p>}
         <label htmlFor="settings-input-device" className="text-sm text-muted-foreground">Microfono</label>
         <select
           id="settings-input-device"

@@ -3,8 +3,7 @@ import { useState } from "react";
 
 import { useLightChat } from "../store";
 import type { Channel } from "../types";
-import { ColorPicker } from "./Dialogs";
-import { btnGhost, btnPrimary, inputClass, labelClass } from "./ui";
+import { btnGhost, btnPrimary, ColorPicker, inputClass, labelClass } from "./ui";
 
 function ChannelRow({ channel }: { channel: Channel }) {
   const { selectChannel, renameChannel, toggleChannelMuted, voiceChannelId } = useLightChat();

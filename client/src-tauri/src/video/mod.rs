@@ -228,7 +228,6 @@ impl ScreenShareSession {
         let stop_thread = Arc::clone(&stop);
         let finished = Arc::new(AtomicBool::new(false));
         let finished_thread = Arc::clone(&finished);
-        let thread_label = actual_label.clone();
         let handle = match thread::Builder::new()
             .name("lightchat-screen".into())
             .spawn(move || {
@@ -241,8 +240,8 @@ impl ScreenShareSession {
                     max_height,
                     native_source,
                 );
-                if let Err(e) = result {
-                    log::warn!("screen share '{thread_label}' terminata: {e}");
+                if let Err(_error) = result {
+                    log::warn!("screen share terminata con errore");
                 }
             }) {
             Ok(handle) => handle,

@@ -49,10 +49,10 @@ use crate::video::{
 /// Numero massimo di frame per partecipante in attesa di mix.
 const MAX_MIX_FRAMES: usize = 5;
 
-/// API key del server LiveKit locale (solo sviluppo/self-hosted in LAN).
-pub const API_KEY: &str = "lightchat_dev_key";
-/// API secret del server LiveKit locale (solo sviluppo/self-hosted in LAN).
-pub const API_SECRET: &str = "lightchat_dev_secret";
+/// Variabile d'ambiente con la chiave LiveKit per il collegamento self-hosted locale.
+pub const API_KEY_ENV: &str = "INTERLUDE_LIVEKIT_API_KEY";
+/// Variabile d'ambiente con il secret LiveKit per il collegamento self-hosted locale.
+pub const API_SECRET_ENV: &str = "INTERLUDE_LIVEKIT_API_SECRET";
 /// URL WebSocket del server LiveKit locale (default se la UI non passa `serverUrl`).
 pub const LIVEKIT_URL: &str = "ws://localhost:7880";
 /// Timeout di connessione a LiveKit: oltre, l'operazione viene interrotta e le
@@ -74,6 +74,12 @@ pub enum NetError {
     /// Errore nella firma del token JWT.
     #[error("errore generazione token: {0}")]
     Token(#[from] jsonwebtoken::errors::Error),
+    /// Chiave LiveKit locale assente dalla configurazione del processo.
+    #[error("chiave LiveKit locale mancante: configura la variabile d'ambiente INTERLUDE_LIVEKIT_API_KEY; per l'uso online configura l'API nelle impostazioni")]
+    MissingApiKey,
+    /// Secret LiveKit locale assente dalla configurazione del processo.
+    #[error("secret LiveKit locale mancante: configura la variabile d'ambiente INTERLUDE_LIVEKIT_API_SECRET; per l'uso online configura l'API nelle impostazioni")]
+    MissingApiSecret,
     /// Orologio di sistema precedente all'epoca Unix.
     #[error("orologio di sistema non valido")]
     Clock,
@@ -128,12 +134,31 @@ fn now_secs() -> Result<u64, NetError> {
 
 /// Genera un access token LiveKit (JWT HS256) per `identity` nella `room` indicata.
 ///
-/// Rispetto alla firma `generate_token(identity, name)` richiesta, qui c'e' anche `room`:
-/// LiveKit rifiuta il join se il grant `video.room` manca.
+/// Il secret viene letto da [`API_SECRET_ENV`] al momento del join e non è incluso nel binario.
+/// Per il servizio online il broker API restituisce direttamente un token temporaneo.
 ///
 /// # Errors
-/// `InvalidInput` se `identity` o `room` sono vuoti, `Clock` o `Token` in caso di errore interno.
+/// `MissingApiKey`/`MissingApiSecret` se le credenziali locali non sono configurate;
+/// `InvalidInput` se `identity` o `room` sono vuoti; `Clock` o `Token` in caso di errore interno.
 pub fn generate_token(identity: &str, name: &str, room: &str) -> Result<String, NetError> {
+    let api_key = std::env::var(API_KEY_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .ok_or(NetError::MissingApiKey)?;
+    let secret = std::env::var(API_SECRET_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .ok_or(NetError::MissingApiSecret)?;
+    generate_token_with_credentials(identity, name, room, &api_key, &secret)
+}
+
+fn generate_token_with_credentials(
+    identity: &str,
+    name: &str,
+    room: &str,
+    api_key: &str,
+    secret: &str,
+) -> Result<String, NetError> {
     if identity.trim().is_empty() {
         return Err(NetError::InvalidInput("identity vuota"));
     }
@@ -142,7 +167,7 @@ pub fn generate_token(identity: &str, name: &str, room: &str) -> Result<String, 
     }
     let now = now_secs()?;
     let claims = Claims {
-        iss: API_KEY.to_owned(),
+        iss: api_key.to_owned(),
         sub: identity.to_owned(),
         name: name.to_owned(),
         nbf: now,
@@ -158,7 +183,7 @@ pub fn generate_token(identity: &str, name: &str, room: &str) -> Result<String, 
     let token = encode(
         &Header::new(Algorithm::HS256),
         &claims,
-        &EncodingKey::from_secret(API_SECRET.as_bytes()),
+        &EncodingKey::from_secret(secret.as_bytes()),
     )?;
     Ok(token)
 }
@@ -167,8 +192,8 @@ pub fn generate_token(identity: &str, name: &str, room: &str) -> Result<String, 
 ///
 /// Contratto per la UI: `None`/vuoto → [`LIVEKIT_URL`] (localhost, comportamento
 /// storico); un valore fornito deve essere un URL WebSocket completo
-/// (`ws://host:7880` oppure `wss://host`), senza spazi. Il server deve usare le
-/// stesse chiavi API del client (`API_KEY`/`API_SECRET`): cambia solo l'indirizzo.
+/// (`ws://host:7880` oppure `wss://host`), senza spazi. In modalità self-hosted
+/// locale il server deve usare le variabili [`API_KEY_ENV`] e [`API_SECRET_ENV`].
 ///
 /// # Errors
 /// `InvalidInput` se il valore fornito non è un URL `ws://`/`wss://` valido.
@@ -229,13 +254,13 @@ fn peer_volume(volumes: &PeerVolumes, identity: &str) -> u32 {
 
 /// Notifica alla UI che una condivisione remota è terminata.
 fn emit_screen_ended(app: &tauri::AppHandle, track_sid: &str) {
-    if let Err(error) = app.emit(
+    if let Err(_error) = app.emit(
         "lightchat-screen-ended",
         ScreenEndedPayload {
             track_sid: track_sid.to_owned(),
         },
     ) {
-        log::warn!("evento lightchat-screen-ended non emesso: {error}");
+        log::warn!("evento lightchat-screen-ended non emesso");
     }
 }
 
@@ -441,8 +466,8 @@ impl CallSession {
                     num_channels: CHANNELS,
                     samples_per_channel: FRAME_SAMPLES as u32,
                 };
-                if let Err(e) = source.capture_frame(&af).await {
-                    log::warn!("capture_frame fallito: {e}");
+                if let Err(_e) = source.capture_frame(&af).await {
+                    log::warn!("capture_frame fallito");
                 }
             }
         });
@@ -548,7 +573,7 @@ impl CallSession {
                                             if *is_ended {
                                                 break;
                                             }
-                                            if let Err(error) = app.emit(
+                                            if let Err(_error) = app.emit(
                                                 "lightchat-screen-frame",
                                                 ScreenFramePayload {
                                                     track_sid: track_sid.clone(),
@@ -557,16 +582,14 @@ impl CallSession {
                                                     data_url,
                                                 },
                                             ) {
-                                                log::warn!(
-                                                    "evento lightchat-screen-frame non emesso: {error}"
-                                                );
+                                                log::warn!("evento lightchat-screen-frame non emesso");
                                             }
                                             drop(is_ended);
                                             last_sent = Some(Instant::now());
                                         }
                                         Ok(None) => {}
-                                        Err(e) => {
-                                            log::debug!("anteprima schermo remota saltata: {e}")
+                                        Err(_error) => {
+                                            log::debug!("anteprima schermo remota saltata")
                                         }
                                     }
                                 }
@@ -593,7 +616,7 @@ impl CallSession {
                         // ed emettere nuovi TrackSubscribed. Il loop termina
                         // quando il canale eventi si chiude (room chiusa).
                     }
-                    other => log::debug!("room event: {other:?}"),
+                    _ => log::debug!("room event ignored"),
                 }
             }
         });
@@ -638,8 +661,8 @@ impl CallSession {
         for t in &self.tasks {
             t.abort();
         }
-        if let Err(e) = self.room.close().await {
-            log::warn!("chiusura room: {e}");
+        if let Err(_e) = self.room.close().await {
+            log::warn!("chiusura room fallita");
         }
     }
 }
@@ -649,10 +672,13 @@ mod tests {
     use super::*;
     use jsonwebtoken::{decode, DecodingKey, Validation};
 
+    const TEST_SECRET: &str = "unit-test-only-secret-not-for-deployment";
+    const TEST_API_KEY: &str = "unit-test-only-api-key";
+
     fn decode_claims(token: &str) -> Result<Claims, jsonwebtoken::errors::Error> {
         let mut v = Validation::new(Algorithm::HS256);
         v.validate_nbf = true;
-        decode::<Claims>(token, &DecodingKey::from_secret(API_SECRET.as_bytes()), &v)
+        decode::<Claims>(token, &DecodingKey::from_secret(TEST_SECRET.as_bytes()), &v)
             .map(|d| d.claims)
     }
 
@@ -704,9 +730,15 @@ mod tests {
 
     #[test]
     fn token_roundtrip_has_expected_claims() -> Result<(), NetError> {
-        let token = generate_token("alice", "Alice", "stanza-1")?;
+        let token = generate_token_with_credentials(
+            "alice",
+            "Alice",
+            "stanza-1",
+            TEST_API_KEY,
+            TEST_SECRET,
+        )?;
         let claims = decode_claims(&token)?;
-        assert_eq!(claims.iss, API_KEY);
+        assert_eq!(claims.iss, TEST_API_KEY);
         assert_eq!(claims.sub, "alice");
         assert_eq!(claims.name, "Alice");
         assert_eq!(claims.video.room, "stanza-1");
@@ -717,7 +749,7 @@ mod tests {
 
     #[test]
     fn token_is_signed_with_hs256() -> Result<(), NetError> {
-        let token = generate_token("bob", "Bob", "r")?;
+        let token = generate_token_with_credentials("bob", "Bob", "r", TEST_API_KEY, TEST_SECRET)?;
         let header = jsonwebtoken::decode_header(&token)?;
         assert_eq!(header.alg, Algorithm::HS256);
         Ok(())
@@ -725,7 +757,7 @@ mod tests {
 
     #[test]
     fn token_rejected_with_wrong_secret() -> Result<(), NetError> {
-        let token = generate_token("bob", "Bob", "r")?;
+        let token = generate_token_with_credentials("bob", "Bob", "r", TEST_API_KEY, TEST_SECRET)?;
         let res = decode::<Claims>(
             &token,
             &DecodingKey::from_secret(b"altro_secret"),
@@ -738,11 +770,11 @@ mod tests {
     #[test]
     fn empty_identity_or_room_is_rejected() {
         assert!(matches!(
-            generate_token("  ", "x", "r"),
+            generate_token_with_credentials("  ", "x", "r", TEST_API_KEY, TEST_SECRET),
             Err(NetError::InvalidInput(_))
         ));
         assert!(matches!(
-            generate_token("a", "x", ""),
+            generate_token_with_credentials("a", "x", "", TEST_API_KEY, TEST_SECRET),
             Err(NetError::InvalidInput(_))
         ));
     }

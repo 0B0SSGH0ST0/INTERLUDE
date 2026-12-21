@@ -1,5 +1,5 @@
 import { Search, Settings } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { Ambient } from "./components/Ambient";
@@ -8,7 +8,6 @@ import { Avatar } from "./components/ui";
 import { BottomBar } from "./components/BottomBar";
 import { ChannelColumn } from "./components/ChannelColumn";
 import { ChatArea } from "./components/ChatArea";
-import { Dialogs } from "./components/Dialogs";
 import { ServerRail } from "./components/ServerRail";
 import { ServerOverview } from "./components/ServerOverview";
 import { ScreenSharePanel } from "./components/ScreenSharePanel";
@@ -16,6 +15,10 @@ import { ThreadPanel } from "./components/ThreadPanel";
 import { Toasts } from "./components/Toasts";
 import { LightChatProvider, useLightChat } from "./store";
 import { ME } from "./data";
+
+const Dialogs = lazy(() =>
+  import("./components/Dialogs").then((module) => ({ default: module.Dialogs })),
+);
 
 function TopBar() {
   const {
@@ -86,7 +89,7 @@ function TopBar() {
 }
 
 function Shell() {
-  const { mode, serverPage, desktopAvailable, settings, openSettings } = useLightChat();
+  const { mode, serverPage, desktopAvailable, settings, openSettings, dialog } = useLightChat();
   const localConnection = !settings.serverUrl.trim() && !settings.apiUrl.trim();
   return (
     <div className="h-dvh min-w-0 overflow-hidden">
@@ -116,7 +119,11 @@ function Shell() {
         <BottomBar />
       </div>
       <Toasts />
-      <Dialogs />
+      {dialog && (
+        <Suspense fallback={null}>
+          <Dialogs />
+        </Suspense>
+      )}
       <AppContextMenu />
     </div>
   );

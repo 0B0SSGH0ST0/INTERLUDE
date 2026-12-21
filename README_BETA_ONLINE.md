@@ -6,6 +6,10 @@ restano sul database anche quando entrambi i client sono chiusi. Non avviare
 servizi a pagamento senza averne prima verificato costi e limiti nel proprio
 account.
 
+Per ospitare API e PostgreSQL su una VM macOS sempre accesa invece che su un VPS
+Linux, consulta [Ospitare INTERLUDE su una VM macOS](docs/HOSTING_MAC.md).
+L'API usa il Dockerfile del repository; LiveKit resta su LiveKit Cloud.
+
 ## 1. Cosa procurarsi
 
 - Un account LiveKit Cloud e un progetto con URL WebSocket, API key e API
@@ -197,10 +201,13 @@ privato; non inviare API secret LiveKit o credenziali PostgreSQL.
 ## 8. Modalità locale
 
 Per tornare allo sviluppo locale, svuotare entrambi i campi dell'archivio
-online e lasciare LiveKit URL vuoto. Avviare il LiveKit locale con
-`docker compose -f server/docker-compose.yml up -d`. La modalità locale usa il
-token di sviluppo incorporato nel progetto, è solo per test e non va esposta a
-Internet. Le porte e i volumi del compose esistente non sono stati modificati.
+online e lasciare LiveKit URL vuoto. Copiare `server/.env.example` in
+`server/.env`, impostare valori casuali per i segnaposto e avviare i servizi con
+`docker compose --env-file server/.env -f server/docker-compose.yml up -d`.
+Impostare `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` nelle variabili d'ambiente
+`INTERLUDE_LIVEKIT_API_KEY` e `INTERLUDE_LIVEKIT_API_SECRET` prima di avviare
+il client. Le chiavi non sono incluse nel repository; la configurazione locale
+non è adatta a esporre LiveKit direttamente a Internet.
 
 ## Verifiche ancora necessarie
 

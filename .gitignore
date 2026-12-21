@@ -1,5 +1,6 @@
 ﻿target/
 node_modules/
 .env
+releases/interlude-windows-x64.exe
 *.db
-dist/   
+dist/

@@ -10,7 +10,7 @@ Rust, Tauri 2, React, Vite, LiveKit, PostgreSQL e Docker.
 - Client Rust: dalla cartella `client/src-tauri`, `cargo check --locked` e `cargo test --locked`.
 - Build Windows: dalla cartella `client`, `cargo tauri build --ci --bundles nsis -- --locked`.
 - API: dalla radice, `cargo test --locked --manifest-path server/api/Cargo.toml`.
-- Servizi locali: `docker compose -f server/docker-compose.yml up -d`.
+- Servizi locali: creare `server/.env` da `server/.env.example`, poi usare `docker compose --env-file server/.env -f server/docker-compose.yml up -d`.
 
 ## Architecture
 

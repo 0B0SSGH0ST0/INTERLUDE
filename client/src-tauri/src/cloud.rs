@@ -318,10 +318,23 @@ pub fn normalize_api_url(value: &str) -> Result<String, String> {
 
 async fn response_error(response: reqwest::Response) -> String {
     let status = response.status();
+    let request_id = response
+        .headers()
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| valid_request_id(value))
+        .map(str::to_owned);
+    let context = request_id
+        .map(|id| format!("API online ({status}, richiesta {id})"))
+        .unwrap_or_else(|| format!("API online ({status})"));
     match response.json::<ErrorResponse>().await {
-        Ok(body) => format!("API online ({status}): {}", body.error),
-        Err(_) => format!("API online: richiesta rifiutata ({status})"),
+        Ok(body) => format!("{context}: {}", body.error),
+        Err(_) => format!("{context}: richiesta rifiutata"),
     }
+}
+
+fn valid_request_id(value: &str) -> bool {
+    value.len() == 32 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 #[cfg(test)]
@@ -355,5 +368,13 @@ mod tests {
             .unwrap_or(false));
         assert!(CloudClient::from_optional(Some("https://api.example.test"), None).is_err());
         assert!(CloudClient::from_optional(None, Some(&"x".repeat(32))).is_err());
+    }
+
+    #[test]
+    fn response_request_id_is_only_used_when_it_matches_server_format() {
+        let valid = "0123456789abcdef0123456789abcdef";
+        assert!(valid_request_id(valid));
+        assert!(!valid_request_id("/private?token=secret"));
+        assert!(!valid_request_id("short"));
     }
 }

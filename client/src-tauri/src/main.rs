@@ -16,6 +16,7 @@ mod audio;
 mod chat;
 mod cloud;
 mod directory;
+mod logging;
 mod net;
 mod protocol;
 mod video;
@@ -264,8 +265,8 @@ async fn start_screen_share(
             .unwrap_or(false);
         if is_current {
             if let Some(session) = guard.take() {
-                if let Err(error) = session.stop().await {
-                    log::warn!("chiusura automatica condivisione schermo: {error}");
+                if let Err(_error) = session.stop().await {
+                    log::warn!("chiusura automatica condivisione schermo fallita");
                 }
             }
         }
@@ -529,11 +530,21 @@ async fn chat_poll(state: State<'_, AppState>) -> Result<chat::ChatUpdate, Strin
 }
 
 fn run() -> Result<(), String> {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    match logging::init() {
+        Ok(path) => eprintln!("Log INTERLUDE: {}", path.display()),
+        Err(error) => {
+            let _ = env_logger::Builder::from_env(
+                env_logger::Env::default().default_filter_or("info"),
+            )
+            .try_init();
+            eprintln!("Log su file non disponibile: {error}");
+        }
+    }
+    log::info!("app.start version={}", env!("CARGO_PKG_VERSION"));
 
     // Il thread principale (UI) gira a BELOW_NORMAL.
-    if let Err(e) = apply_thread_priority(AudioThreadPriority::BelowNormal) {
-        log::debug!("priorita' thread principale non modificata: {e}");
+    if apply_thread_priority(AudioThreadPriority::BelowNormal).is_err() {
+        log::debug!("priorita' thread principale non modificata");
     }
 
     // Runtime tokio dedicato con worker a BELOW_NORMAL, registrato come runtime di Tauri.
@@ -542,8 +553,8 @@ fn run() -> Result<(), String> {
         .thread_name("lightchat-rt")
         .enable_all()
         .on_thread_start(|| {
-            if let Err(e) = apply_thread_priority(AudioThreadPriority::BelowNormal) {
-                log::debug!("priorita' worker non modificata: {e}");
+            if apply_thread_priority(AudioThreadPriority::BelowNormal).is_err() {
+                log::debug!("priorita' worker non modificata");
             }
         })
         .build()
@@ -597,8 +608,8 @@ fn run() -> Result<(), String> {
 
     runtime.block_on(async {
         if let Some(screen_share) = screen.lock().await.take() {
-            if let Err(error) = screen_share.stop().await {
-                log::warn!("chiusura condivisione schermo: {error}");
+            if let Err(_error) = screen_share.stop().await {
+                log::warn!("chiusura condivisione schermo fallita");
             }
         }
         if let Some(session) = session.lock().await.take() {

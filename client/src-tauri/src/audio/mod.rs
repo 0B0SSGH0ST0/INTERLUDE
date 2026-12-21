@@ -564,7 +564,7 @@ where
                     }
                 }
             },
-            |e| log::error!("errore stream input: {e}"),
+            |_e| log::error!("errore stream input"),
             None,
         )
         .map_err(|e| AudioError::Stream(e.to_string()))
@@ -747,7 +747,7 @@ where
                     }
                 }
             },
-            |e| log::error!("errore stream output: {e}"),
+            |_e| log::error!("errore stream output"),
             None,
         )
         .map_err(|e| AudioError::Stream(e.to_string()))

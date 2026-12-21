@@ -1,8 +1,10 @@
+import { Check } from "lucide-react";
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
+import { AVATAR_COLORS } from "../data";
 import { initials } from "../logic";
 import type { Status, User } from "../types";
 
@@ -13,6 +15,30 @@ export const btnGhost =
 export const inputClass =
   "h-9 w-full rounded-md border border-input bg-background px-3 text-foreground placeholder:text-muted-foreground";
 export const labelClass = "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+
+export function ColorPicker({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Colore" className="flex gap-2">
+      {AVATAR_COLORS.map((color, index) => (
+        <button
+          key={color}
+          type="button"
+          role="radio"
+          aria-checked={value === color}
+          aria-label={`Colore ${index + 1}`}
+          onClick={() => onChange(color)}
+          className={cn(
+            "flex h-8 w-8 items-center justify-center rounded-full text-primary-foreground",
+            value === color && "ring-2 ring-foreground ring-offset-2 ring-offset-popover",
+          )}
+          style={{ background: color }}
+        >
+          {value === color && <Check className="h-4 w-4" aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Tip({
   label,

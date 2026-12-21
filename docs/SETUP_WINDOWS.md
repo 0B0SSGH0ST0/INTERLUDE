@@ -1,6 +1,6 @@
 # Installazione su Windows
 
-Questa guida parte da un PC Windows senza una copia del progetto. Il repository è pubblico. L’eseguibile portatile è in `releases/`; l’installer generato dalla build corrente si scarica come artefatto `INTERLUDE-Windows-x64` dalla scheda Actions di GitHub, dopo un’esecuzione riuscita di **Windows desktop build**.
+Questa guida parte da un PC Windows senza una copia del progetto. Il repository è pubblico. L’eseguibile aggiornato e l’installer si scaricano come artefatto `INTERLUDE-Windows-x64` dalla scheda Actions di GitHub, dopo un’esecuzione riuscita di **Windows desktop build**.
 
 ## 1. Installa gli strumenti
 
@@ -38,18 +38,19 @@ Se la cartella esiste già, aprila e usa `git pull` dopo aver controllato `git s
 
 ## 3. Avvia il server locale
 
-Dalla radice del progetto:
+Dalla radice del progetto, crea `server/.env` da `server/.env.example`, sostituisci tutti e tre i segnaposto con valori casuali lunghi e conserva il file solo sul PC. Le credenziali non sono incluse nel client o nei file di configurazione tracciati da Git.
 
 ```powershell
-docker compose -f server/docker-compose.yml up -d
-docker compose -f server/docker-compose.yml ps
-docker compose -f server/docker-compose.yml logs --tail 100 livekit
+if (-not (Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
+docker compose --env-file server/.env -f server/docker-compose.yml up -d
+docker compose --env-file server/.env -f server/docker-compose.yml ps
+docker compose --env-file server/.env -f server/docker-compose.yml logs --tail 100 livekit
 ```
 
 Il primo avvio può richiedere il download delle immagini. Per fermare i servizi senza cancellare i volumi:
 
 ```powershell
-docker compose -f server/docker-compose.yml down
+docker compose --env-file server/.env -f server/docker-compose.yml down
 ```
 
 ## 4. Avvia il client
@@ -64,9 +65,13 @@ Da `INTERLUDE`:
 
 ```powershell
 npm.cmd --prefix client/frontend ci
+$env:INTERLUDE_LIVEKIT_API_KEY = (Get-Content server/.env | Where-Object { $_ -match '^LIVEKIT_API_KEY=' }) -replace '^LIVEKIT_API_KEY=', ''
+$env:INTERLUDE_LIVEKIT_API_SECRET = (Get-Content server/.env | Where-Object { $_ -match '^LIVEKIT_API_SECRET=' }) -replace '^LIVEKIT_API_SECRET=', ''
 cd client
 cargo tauri dev
 ```
+
+L'app online riceve un token breve dall'API e non usa queste variabili. Per la connessione LiveKit locale diretta, chiave e secret devono corrispondere a `LIVEKIT_API_KEY` e `LIVEKIT_API_SECRET` di `server/.env`.
 
 Il primo avvio Rust può richiedere diversi minuti. Per avviare il client dagli strumenti di sviluppo, dalla cartella `client`:
 
@@ -113,7 +118,7 @@ Con il server attivo, apri due copie dell’eseguibile debug. Imposta nomi diver
 ## Problemi comuni
 
 - **Pipe Docker mancante** — verifica che Docker Desktop sia aperto e che `docker version` mostri anche il server.
-- **Connessione a localhost rifiutata** — controlla `docker compose -f server/docker-compose.yml ps` e i log di LiveKit dalla radice.
+- **Connessione a localhost rifiutata** — controlla `docker compose --env-file server/.env -f server/docker-compose.yml ps` e i log di LiveKit dalla radice.
 - **Comando non trovato** — riapri PowerShell dopo l’installazione degli strumenti.
 - **Errore durante la compilazione nativa** — verifica Build Tools C++ e Windows SDK, poi conserva il primo errore completo.
 - **Nessun audio** — verifica il microfono predefinito e i permessi di Windows, poi prova con cuffie e due utenti nello stesso canale.

@@ -436,7 +436,7 @@ impl ChatConnection {
                             )
                         };
                         if let Some(event) = response {
-                            if let Err(e) = publish_chat(
+                            if let Err(_e) = publish_chat(
                                 &loop_room,
                                 &loop_identity,
                                 &loop_name,
@@ -445,7 +445,7 @@ impl ChatConnection {
                             )
                             .await
                             {
-                                log::warn!("risposta sync chat fallita: {e}");
+                                log::warn!("risposta sync chat fallita");
                             }
                         }
                     }
@@ -482,7 +482,7 @@ impl ChatConnection {
                             response
                         };
                         if let Some(event) = response {
-                            if let Err(e) = publish_directory(
+                            if let Err(_e) = publish_directory(
                                 &loop_room,
                                 &loop_identity,
                                 &loop_name,
@@ -491,7 +491,7 @@ impl ChatConnection {
                             )
                             .await
                             {
-                                log::warn!("risposta sync directory fallita: {e}");
+                                log::warn!("risposta sync directory fallita");
                             }
                         }
                     }
@@ -504,10 +504,10 @@ impl ChatConnection {
                                 bump(&mut guard);
                             }
                         }
-                        if let Err(e) =
+                        if let Err(_e) =
                             publish_sync_requests(&loop_room, &loop_identity, &loop_name).await
                         {
-                            log::warn!("richiesta sync chat/directory fallita: {e}");
+                            log::warn!("richiesta sync chat/directory fallita");
                         }
                     }
                     RoomEvent::ConnectionStateChanged(
@@ -556,8 +556,8 @@ impl ChatConnection {
                             let mut guard = cloud_state.lock().await;
                             set_cloud_connection(&mut guard, true);
                         }
-                        Err(error) => {
-                            log::debug!("poll archivio online fallito: {error}");
+                        Err(_error) => {
+                            log::debug!("poll archivio online fallito");
                             let mut guard = cloud_state.lock().await;
                             set_cloud_connection(&mut guard, false);
                         }
@@ -615,8 +615,8 @@ impl ChatConnection {
     async fn publish_chat_event(&self, event: ChatEvent, persisted: bool) -> Result<(), String> {
         match publish_chat(&self.room, &self.identity, &self.name, event, None).await {
             Ok(()) => Ok(()),
-            Err(error) if persisted => {
-                log::warn!("evento chat salvato ma broadcast LiveKit fallito: {error}");
+            Err(_error) if persisted => {
+                log::warn!("evento chat salvato ma broadcast LiveKit fallito");
                 Ok(())
             }
             Err(error) => Err(error),
@@ -630,8 +630,8 @@ impl ChatConnection {
     ) -> Result<(), String> {
         match publish_directory(&self.room, &self.identity, &self.name, event, None).await {
             Ok(()) => Ok(()),
-            Err(error) if persisted => {
-                log::warn!("directory salvata ma broadcast LiveKit fallito: {error}");
+            Err(_error) if persisted => {
+                log::warn!("directory salvata ma broadcast LiveKit fallito");
                 Ok(())
             }
             Err(error) => Err(error),
@@ -987,8 +987,8 @@ impl ChatConnection {
         if let Some(events) = self.cloud_events {
             events.abort();
         }
-        if let Err(e) = self.room.close().await {
-            log::warn!("Chiusura chat fallita: {e}");
+        if let Err(_e) = self.room.close().await {
+            log::warn!("chiusura chat fallita");
         }
     }
 }

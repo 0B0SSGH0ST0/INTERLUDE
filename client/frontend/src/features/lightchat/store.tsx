@@ -251,6 +251,7 @@ function useLightChatState() {
   const [voiceError, setVoiceError] = useState<{ channelId: string; message: string; details: string } | null>(null);
   const [voicePeers, setVoicePeers] = useState<VoicePeer[]>([]);
   const [devices, setDevices] = useState<AudioDeviceInfo[]>([]);
+  const [deviceError, setDeviceError] = useState("");
   const [inputLevel, setInputLevel] = useState(0);
   const [volumes, setVolumes] = useState<Record<string, number>>({});
   const [audio, setAudio] = useState({ muted: false, deafened: false, mutedBeforeDeafen: false });
@@ -385,12 +386,17 @@ function useLightChatState() {
   useEffect(() => {
     if (!desktop()) return;
     const s = settingsRef.current;
-    void invoke<AudioDeviceInfo[]>("audio_devices").then(setDevices).catch(() => {});
+    void invoke<AudioDeviceInfo[]>("audio_devices")
+      .then((available) => {
+        setDevices(available);
+        setDeviceError("");
+      })
+      .catch((error) => setDeviceError(errorText(error)));
     void Promise.all([
       invoke("audio_set_input_volume", { percent: s.inputVolume }),
       invoke("audio_set_output_volume", { percent: s.outputVolume }),
       invoke("audio_set_push_to_talk", { enabled: s.pushToTalk }),
-    ]).catch(() => {});
+    ]).catch((error) => toast("Impostazioni audio non applicate", errorText(error), "error"));
   }, []);
 
   // Push-to-talk: il tasto opera solo fuori dai campi di testo e durante una chiamata.
@@ -1214,6 +1220,7 @@ function useLightChatState() {
     }
     patchSettings(INITIAL_SETTINGS);
     setMode("ultra", true);
+    setGame(false);
     toast("Impostazioni ripristinate", "Preferenze e aspetto sono tornati ai valori predefiniti.", "success");
   };
   const setVolume = (id: string, value: number) => {
@@ -1251,13 +1258,12 @@ function useLightChatState() {
   const stopShare = async () => {
     try {
       await invoke("stop_screen_share");
+      setShare(null);
+      setDialog(null);
+      toast("Condivisione interrotta");
     } catch (e) {
-      // Se la sessione è già chiusa lato backend, allinea comunque la UI.
-      console.warn("stop_screen_share", e);
+      toast("Condivisione non interrotta", errorText(e), "error");
     }
-    setShare(null);
-    setDialog(null);
-    toast("Condivisione interrotta");
   };
   const openSearch = () => setSearch((s) => ({ ...s, open: true, tick: s.tick + 1 }));
   const closeSearch = () => setSearch((s) => ({ ...s, open: false, query: "" }));
@@ -1292,6 +1298,7 @@ function useLightChatState() {
     speaking: voicePeers.filter((p) => p.speaking).map((p) => (p.local ? ME : "voice:" + p.identity)),
     volumes,
     devices,
+    deviceError,
     inputLevel,
     audio,
     ticks,

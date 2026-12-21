@@ -6,10 +6,7 @@ Il centro impostazioni include tema scuro/chiaro, colore principale personalizza
 
 ## Download Windows
 
-- [Scarica l’eseguibile portatile](releases/interlude-windows-x64.exe)
-- [Hash e requisiti](releases/README.md)
-
-L’installer e l’eseguibile aggiornati vengono generati dalla workflow GitHub Actions **Windows desktop build**. Apri la scheda [Actions](https://github.com/0B0SSGH0ST0/INTERLUDE/actions), seleziona l’ultima esecuzione riuscita e scarica l’artefatto `INTERLUDE-Windows-x64`.
+L’eseguibile portatile precedente è stato tolto dalla distribuzione perché non corrisponde alla sorgente aggiornata. L’installer e l’eseguibile aggiornati vengono generati dalla workflow GitHub Actions **Windows desktop build**. Apri la scheda [Actions](https://github.com/0B0SSGH0ST0/INTERLUDE/actions), seleziona l’ultima esecuzione riuscita e scarica l’artefatto `INTERLUDE-Windows-x64`.
 
 ## Guide
 
@@ -29,11 +26,14 @@ L’installer e l’eseguibile aggiornati vengono generati dalla workflow GitHub
 
 ## Avvio locale su Windows
 
-Dalla radice del progetto, con Docker Desktop attivo e gli strumenti indicati nella guida Windows
+Dalla radice del progetto, con Docker Desktop attivo. Crea `server/.env` copiando `server/.env.example` e sostituisci tutti i segnaposto con valori casuali locali. Il file `.env` è ignorato da Git. Imposta le stesse chiavi LiveKit nell'ambiente del processo client solo per la connessione locale; la modalità online usa il broker API.
 
 ```powershell
-docker compose -f server/docker-compose.yml up -d
+if (-not (Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
+docker compose --env-file server/.env -f server/docker-compose.yml up -d
 npm.cmd --prefix client/frontend ci
+$env:INTERLUDE_LIVEKIT_API_KEY = (Get-Content server/.env | Where-Object { $_ -match '^LIVEKIT_API_KEY=' }) -replace '^LIVEKIT_API_KEY=', ''
+$env:INTERLUDE_LIVEKIT_API_SECRET = (Get-Content server/.env | Where-Object { $_ -match '^LIVEKIT_API_SECRET=' }) -replace '^LIVEKIT_API_SECRET=', ''
 Set-Location client
 cargo tauri dev
 ```

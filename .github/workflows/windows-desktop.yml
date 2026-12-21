@@ -17,6 +17,10 @@ jobs:
   build:
     name: Build INTERLUDE for Windows x64
     runs-on: windows-latest
+    env:
+      # I percorsi generati da webrtc-sys superano il limite MSVC di 260
+      # caratteri se il target resta sotto client/src-tauri/target.
+      CARGO_TARGET_DIR: C:\i
 
     steps:
       - name: Check out repository
@@ -52,7 +56,7 @@ jobs:
         with:
           name: INTERLUDE-Windows-x64
           path: |
-            client/src-tauri/target/release/interlude.exe
-            client/src-tauri/target/release/bundle/nsis/*setup.exe
+            C:/i/release/interlude.exe
+            C:/i/release/bundle/nsis/*setup.exe
           if-no-files-found: error
           retention-days: 30
